@@ -2,556 +2,648 @@
 <html lang="en">
 <head>
   <meta charset="utf-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no" />
-  <meta name="theme-color" content="#030712" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="theme-color" content="#060b18" />
   <title>ASTRIS — Zero-Image NASA Constellation Atlas</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@600;700&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,700;1,500&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet" />
   <style>
     :root {
-      --bg: #030712;
-      --glass: rgba(7, 14, 29, 0.72);
-      --border: rgba(125, 211, 252, 0.24);
-      --cyan: #38bdf8;
-      --gold: #fcd34d;
-      --ink: #f1f5f9;
-      --muted: rgba(241, 245, 249, 0.62);
-      --serif: "Cormorant Garamond", Georgia, serif;
+      --bg: #060b18;
+      --ink: #f4f1ea;
+      --muted: rgba(244, 241, 234, 0.65);
+      --glass: rgba(255, 255, 255, 0.08);
+      --border: rgba(255, 255, 255, 0.18);
+      --serif: "Cormorant Garamond", Georgia, "Times New Roman", serif;
       --mono: "JetBrains Mono", ui-monospace, "SF Mono", Menlo, monospace;
     }
     * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
-    html, body {
-      width: 100%; height: 100%; overflow: hidden;
-      background: radial-gradient(circle at 50% 45%, #0c1933 0%, #030712 72%);
-      color: var(--ink); font-family: var(--mono);
-      touch-action: none; user-select: none;
+    html { scroll-behavior: smooth; }
+    body {
+      background: var(--bg);
+      color: var(--ink);
+      font-family: var(--mono);
+      overflow-x: hidden;
+      transition: color 0.3s ease;
     }
-    #sky, #labels { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
-    #labels { pointer-events: none; z-index: 4; overflow: hidden; }
-    .star-label {
-      position: absolute; transform: translate(-50%, -145%);
-      font-family: var(--mono); font-size: 9.5px; letter-spacing: 0.06em;
-      color: rgba(224, 242, 254, 0.86); text-shadow: 0 2px 8px rgba(0,0,0,0.9);
-      white-space: nowrap;
-    }
-    .con-label {
-      position: absolute; transform: translate(-50%, -50%);
-      font-family: var(--serif); font-size: 16px; font-weight: 700;
-      letter-spacing: 0.2em; color: rgba(56, 189, 248, 0.55);
-      text-transform: uppercase; white-space: nowrap;
-      text-shadow: 0 0 18px rgba(56, 189, 248, 0.25);
+    body.is-cream {
+      --ink: #1a1714;
+      --muted: rgba(26, 23, 20, 0.62);
+      --glass: rgba(26, 23, 20, 0.06);
+      --border: rgba(26, 23, 20, 0.16);
     }
 
-    /* Top NASA-style minimal HUD */
-    .hud-top {
-      position: fixed; top: max(12px, env(safe-area-inset-top)); left: 12px; right: 12px;
+    /* Fixed starfield canvas strictly behind BUILD card & controls */
+    #sky {
+      position: fixed; inset: 0;
+      width: 100%; height: 100%;
+      z-index: 0;
+      display: block;
+      pointer-events: none;
+    }
+
+    /* Top bar HUD */
+    .hud {
+      position: fixed; top: max(14px, env(safe-area-inset-top)); left: 16px; right: 16px;
       z-index: 20;
       display: flex; align-items: center; justify-content: space-between; gap: 8px;
       pointer-events: none;
     }
     .brand {
-      padding: 8px 14px; border-radius: 14px;
+      font-family: var(--serif); font-size: clamp(20px, 5vw, 25px); font-weight: 700;
+      letter-spacing: 0.16em; color: var(--ink);
+    }
+    .audio-btn {
+      pointer-events: auto;
+      padding: 6px 12px; border-radius: 999px;
       background: var(--glass); border: 1px solid var(--border);
       backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
+      color: var(--ink); font-family: var(--mono); font-size: 10px; font-weight: 600;
+      letter-spacing: 0.06em; cursor: pointer;
+    }
+
+    /* Anchor star readout shown on press-and-hold */
+    .readout-pill {
+      position: fixed; left: 50%; top: calc(max(14px, env(safe-area-inset-top)) + 44px);
+      transform: translateX(-50%) translateY(-6px);
+      z-index: 22; pointer-events: none;
+      padding: 7px 14px; border-radius: 999px;
+      background: rgba(6, 11, 24, 0.84);
+      border: 1px solid rgba(125, 211, 252, 0.35);
+      backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
+      font-family: var(--mono); font-size: 10.5px; color: #f1f5f9;
+      white-space: nowrap; max-width: calc(100vw - 24px); overflow: hidden; text-overflow: ellipsis;
+      opacity: 0; transition: opacity 0.2s, transform 0.2s;
+    }
+    .readout-pill.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+
+    /* Minimal bottom hint */
+    .hint {
+      position: fixed; left: 50%; bottom: max(14px, env(safe-area-inset-bottom));
+      transform: translateX(-50%); z-index: 15; pointer-events: none;
+      font-family: var(--mono); font-size: 9.5px; letter-spacing: 0.1em;
+      color: var(--muted); white-space: nowrap;
+      padding: 5px 12px; border-radius: 999px;
+      background: var(--glass); border: 1px solid var(--border);
+      backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
+    }
+
+    /* Section dots */
+    .dots {
+      position: fixed; right: 12px; top: 50%; transform: translateY(-50%);
+      z-index: 20; display: flex; flex-direction: column; gap: 10px;
+    }
+    .dot-nav {
+      width: 8px; height: 8px; border-radius: 50%; border: 1px solid var(--border);
+      background: transparent; cursor: pointer; transition: transform 0.2s, background 0.2s;
+    }
+    .dot-nav.active { background: var(--ink); transform: scale(1.35); }
+
+    /* 5 full-screen scroll sections */
+    main { position: relative; }
+    .panel {
+      position: relative;
+      height: 100svh; min-height: 580px;
+      display: flex; flex-direction: column; align-items: center; justify-content: center;
+      padding: 64px 16px 56px;
+      overflow: hidden;
+    }
+    .bg-word {
+      position: absolute; inset: 0; z-index: -1;
+      display: grid; place-items: center;
+      font-family: var(--serif); font-weight: 700;
+      font-size: clamp(54px, 21vw, 240px);
+      letter-spacing: -0.03em; line-height: 0.9;
+      pointer-events: none; user-select: none; text-align: center;
+    }
+    .w-orion { color: rgba(44, 78, 134, 0.22); }
+    .w-cas   { color: rgba(152, 52, 108, 0.22); }
+    .w-sco   { color: rgba(64, 120, 216, 0.22); }
+    .w-cyg   { color: rgba(44, 148, 162, 0.22); }
+    .w-build { color: rgba(208, 196, 178, 0.62); }
+
+    .sec-cap {
+      position: absolute; top: clamp(72px, 12vh, 104px); left: 50%; transform: translateX(-50%);
+      z-index: 5; text-align: center; pointer-events: none;
+      width: calc(100% - 36px);
+    }
+    .sec-idx {
+      font-family: var(--mono); font-size: 9.5px; letter-spacing: 0.16em;
+      color: var(--muted); text-transform: uppercase;
+    }
+    .sec-sub {
+      margin-top: 4px; font-family: var(--serif); font-style: italic;
+      font-size: clamp(19px, 4.8vw, 26px); color: var(--ink);
+    }
+
+    /* Section 5 BUILD card strictly above canvas */
+    .panel-build {
+      justify-content: flex-end;
+      padding-bottom: max(56px, env(safe-area-inset-bottom) + 46px);
+    }
+    .build-card {
+      position: relative; z-index: 20;
+      width: min(420px, 100%);
+      background: rgba(244, 239, 230, 0.92);
+      border: 1px solid rgba(26, 23, 20, 0.16);
+      border-radius: 20px;
+      padding: 14px;
+      backdrop-filter: blur(18px);
+      -webkit-backdrop-filter: blur(18px);
+      box-shadow: 0 18px 44px rgba(26, 23, 20, 0.14);
+      color: #1a1714;
       pointer-events: auto;
     }
-    .brand h1 {
-      font-family: var(--serif); font-size: 20px; font-weight: 700;
-      letter-spacing: 0.16em; line-height: 1; color: var(--ink);
+    .build-head {
+      display: flex; align-items: baseline; justify-content: space-between; gap: 8px;
+      margin-bottom: 10px; padding-bottom: 8px;
+      border-bottom: 1px solid rgba(26, 23, 20, 0.12);
     }
-    .brand span {
-      display: block; margin-top: 3px; font-size: 9px;
-      letter-spacing: 0.12em; color: var(--muted);
+    .build-head h2 {
+      font-family: var(--serif); font-size: 22px; font-weight: 700; color: #1a1714;
     }
-    .toggles { display: flex; gap: 5px; pointer-events: auto; }
-    .tgl {
-      padding: 7px 10px; border-radius: 999px;
-      background: var(--glass); border: 1px solid var(--border);
-      backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
-      color: var(--muted); font-family: var(--mono); font-size: 9.5px; font-weight: 600;
-      letter-spacing: 0.05em; cursor: pointer;
+    .build-meta { font-family: var(--mono); font-size: 10px; color: rgba(26, 23, 20, 0.62); }
+    .ctrl-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+    .ctrl {
+      display: flex; align-items: center; justify-content: space-between; gap: 6px;
+      padding: 8px 9px; border-radius: 12px;
+      background: rgba(26, 23, 20, 0.05); border: 1px solid rgba(26, 23, 20, 0.1);
     }
-    .tgl.on { color: var(--cyan); border-color: rgba(56, 189, 248, 0.55); background: rgba(56, 189, 248, 0.12); }
+    .ctrl-lbl { display: block; font-size: 9px; letter-spacing: 0.06em; color: rgba(26, 23, 20, 0.6); text-transform: uppercase; }
+    .ctrl-val { display: block; font-size: 13px; font-weight: 600; color: #1a1714; }
+    .steps { display: flex; gap: 4px; }
+    .step {
+      width: 26px; height: 26px; border-radius: 8px;
+      border: 1px solid rgba(26, 23, 20, 0.18);
+      background: #fffdf9; color: #1a1714;
+      font-family: var(--mono); font-size: 14px; font-weight: 600;
+      display: grid; place-items: center; cursor: pointer;
+    }
+    .step:active { background: #1a1714; color: #f4efe6; }
 
-    /* Telemetry card on star tap */
-    .card {
-      position: fixed; left: 12px; right: 12px;
-      bottom: calc(max(14px, env(safe-area-inset-bottom)) + 64px);
-      z-index: 25; max-width: 390px; margin: 0 auto;
-      padding: 13px 15px; border-radius: 16px;
-      background: rgba(6, 12, 26, 0.88);
-      border: 1px solid rgba(56, 189, 248, 0.38);
-      backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px);
-      box-shadow: 0 16px 40px rgba(0, 0, 0, 0.55);
-      transform: translateY(14px); opacity: 0; pointer-events: none;
-      transition: transform 0.25s ease, opacity 0.25s ease;
+    .build-row {
+      display: flex; align-items: center; justify-content: space-between; gap: 8px;
+      margin-top: 10px; flex-wrap: wrap;
     }
-    .card.open { transform: translateY(0); opacity: 1; pointer-events: auto; }
-    .card-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
-    .card-title { font-family: var(--serif); font-size: 22px; font-weight: 700; color: #fff; }
-    .card-close {
-      background: rgba(255,255,255,0.08); border: 1px solid rgba(255,255,255,0.16);
-      color: var(--ink); border-radius: 999px; width: 26px; height: 26px;
-      font-size: 14px; cursor: pointer;
+    .swatches { display: flex; gap: 8px; align-items: center; }
+    .swatch {
+      width: 25px; height: 25px; border-radius: 50%;
+      border: 2px solid transparent; cursor: pointer;
+      box-shadow: 0 2px 6px rgba(0, 0, 0, 0.18);
+      transition: transform 0.2s, border-color 0.2s;
     }
-    .card-con { font-size: 10px; letter-spacing: 0.14em; color: var(--cyan); text-transform: uppercase; margin-top: 2px; }
-    .stats {
-      display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px;
-      margin-top: 10px;
+    .swatch.active { transform: scale(1.16); border-color: #1a1714; }
+    .actions { display: flex; gap: 6px; margin-left: auto; }
+    .btn {
+      padding: 7px 11px; border-radius: 999px;
+      border: 1px solid rgba(26, 23, 20, 0.2);
+      background: #fffdf9; color: #1a1714;
+      font-family: var(--mono); font-size: 10px; font-weight: 600;
+      letter-spacing: 0.04em; cursor: pointer; white-space: nowrap;
     }
-    .stat {
-      padding: 6px; border-radius: 9px;
-      background: rgba(255,255,255,0.04); border: 1px solid rgba(255,255,255,0.08);
-    }
-    .stat-k { display: block; font-size: 8.5px; color: var(--muted); letter-spacing: 0.06em; }
-    .stat-v { display: block; font-size: 11px; font-weight: 600; color: var(--ink); margin-top: 2px; }
-
-    /* Bottom constellation selector strip */
-    .dock {
-      position: fixed; left: 0; right: 0; bottom: max(12px, env(safe-area-inset-bottom));
-      z-index: 20;
-      display: flex; gap: 6px; overflow-x: auto; padding: 0 12px;
-      scrollbar-width: none;
-    }
-    .dock::-webkit-scrollbar { display: none; }
-    .pill {
-      flex: none; padding: 9px 14px; border-radius: 999px;
-      background: var(--glass); border: 1px solid var(--border);
-      backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
-      color: var(--ink); font-family: var(--mono); font-size: 10.5px; font-weight: 600;
-      letter-spacing: 0.08em; cursor: pointer; white-space: nowrap;
-      transition: background 0.2s, border-color 0.2s, color 0.2s;
-    }
-    .pill.active {
-      background: var(--cyan); color: #030712; border-color: var(--cyan);
-    }
+    .btn.on, .btn.dark { background: #1a1714; color: #f4efe6; border-color: #1a1714; }
   </style>
 </head>
 <body>
   <canvas id="sky"></canvas>
-  <div id="labels"></div>
 
-  <header class="hud-top">
-    <div class="brand">
-      <h1>ASTRIS</h1>
-      <span id="coordReadout">J2000 · RA 05h 35m · DEC +00°</span>
-    </div>
-    <div class="toggles">
-      <button class="tgl on" id="linesBtn" type="button">LINES</button>
-      <button class="tgl on" id="labelsBtn" type="button">LABELS</button>
-      <button class="tgl" id="audioBtn" type="button">AUDIO</button>
-    </div>
+  <header class="hud">
+    <span class="brand">ASTRIS</span>
+    <button class="audio-btn" id="audioBtn" type="button">AUDIO: OFF</button>
   </header>
 
-  <aside class="card" id="starCard" aria-live="polite">
-    <div class="card-head">
-      <div>
-        <div class="card-title" id="cardName">Betelgeuse</div>
-        <div class="card-con" id="cardCon">Orion · Alpha Orionis</div>
+  <div class="readout-pill" id="anchorReadout">Betelgeuse · M1-2 · 548 ly</div>
+
+  <nav class="dots" aria-label="Constellations">
+    <button class="dot-nav active" data-sec="0" aria-label="Orion"></button>
+    <button class="dot-nav" data-sec="1" aria-label="Cassiopeia"></button>
+    <button class="dot-nav" data-sec="2" aria-label="Scorpius"></button>
+    <button class="dot-nav" data-sec="3" aria-label="Cygnus"></button>
+    <button class="dot-nav" data-sec="4" aria-label="Build"></button>
+  </nav>
+
+  <main>
+    <section class="panel" id="s0">
+      <div class="bg-word w-orion">ORION</div>
+      <div class="sec-cap">
+        <p class="sec-idx">01 · J2000 Atlas</p>
+        <p class="sec-sub">The Hunter · 1,344 ly</p>
       </div>
-      <button class="card-close" id="cardClose" type="button" aria-label="Close">×</button>
-    </div>
-    <div class="stats">
-      <div class="stat"><span class="stat-k">MAG</span><span class="stat-v" id="cardMag">0.42</span></div>
-      <div class="stat"><span class="stat-k">DIST</span><span class="stat-v" id="cardDist">548 ly</span></div>
-      <div class="stat"><span class="stat-k">CLASS</span><span class="stat-v" id="cardSpec">M1-2</span></div>
-      <div class="stat"><span class="stat-k">RA/DEC</span><span class="stat-v" id="cardRa">05h/+07°</span></div>
-    </div>
-  </aside>
+    </section>
 
-  <nav class="dock" id="dock" aria-label="Constellations"></nav>
+    <section class="panel" id="s1">
+      <div class="bg-word w-cas">CASSIOPEIA</div>
+      <div class="sec-cap">
+        <p class="sec-idx">02 · Circumpolar W</p>
+        <p class="sec-sub">The Queen · 54 ly</p>
+      </div>
+    </section>
 
-  <script type="module">
-    // Real IAU/NASA J2000 catalog subset: RA in hours, Dec in degrees
-    const CATALOG = [
-      {
-        id: 'orion', name: 'Orion',
-        stars: [
-          { n: 'Betelgeuse', b: 'α Ori', ra: 5.919, dec: 7.407,  mag: 0.42, ly: 548,  sp: 'M1-2', col: '#ff9d6e' },
-          { n: 'Bellatrix',  b: 'γ Ori', ra: 5.419, dec: 6.350,  mag: 1.64, ly: 250,  sp: 'B2III', col: '#b8dcff' },
-          { n: 'Mintaka',    b: 'δ Ori', ra: 5.533, dec: -0.299, mag: 2.23, ly: 1200, sp: 'O9.5', col: '#a6d0ff' },
-          { n: 'Alnilam',    b: 'ε Ori', ra: 5.603, dec: -1.202, mag: 1.69, ly: 2000, sp: 'B0Ia', col: '#b4d8ff' },
-          { n: 'Alnitak',    b: 'ζ Ori', ra: 5.679, dec: -1.943, mag: 1.77, ly: 1260, sp: 'O9.7', col: '#9ecbff' },
-          { n: 'Saiph',      b: 'κ Ori', ra: 5.796, dec: -9.670, mag: 2.09, ly: 650,  sp: 'B0.5', col: '#b9ddff' },
-          { n: 'Rigel',      b: 'β Ori', ra: 5.242, dec: -8.202, mag: 0.13, ly: 863,  sp: 'B8Ia', col: '#c7e5ff' },
-        ],
-        edges: [[0,1],[0,4],[1,2],[2,3],[3,4],[2,6],[4,5],[5,6]],
-      },
-      {
-        id: 'ursa', name: 'Ursa Major',
-        stars: [
-          { n: 'Dubhe',  b: 'α UMa', ra: 11.062, dec: 61.751, mag: 1.79, ly: 123, sp: 'K0III', col: '#ffd2a1' },
-          { n: 'Merak',  b: 'β UMa', ra: 11.031, dec: 56.382, mag: 2.37, ly: 80,  sp: 'A1V',   col: '#e6f0ff' },
-          { n: 'Phecda', b: 'γ UMa', ra: 11.897, dec: 53.695, mag: 2.44, ly: 83,  sp: 'A0Ve',  col: '#e9f2ff' },
-          { n: 'Megrez', b: 'δ UMa', ra: 12.257, dec: 57.033, mag: 3.31, ly: 81,  sp: 'A3V',   col: '#f3f7ff' },
-          { n: 'Alioth', b: 'ε UMa', ra: 12.900, dec: 55.960, mag: 1.77, ly: 83,  sp: 'A1III', col: '#e7f1ff' },
-          { n: 'Mizar',  b: 'ζ UMa', ra: 13.399, dec: 54.925, mag: 2.23, ly: 83,  sp: 'A2V',   col: '#eaf3ff' },
-          { n: 'Alkaid', b: 'η UMa', ra: 13.792, dec: 49.313, mag: 1.86, ly: 104, sp: 'B3V',   col: '#b6daff' },
-        ],
-        edges: [[0,1],[1,2],[2,3],[3,0],[3,4],[4,5],[5,6]],
-      },
-      {
-        id: 'cassiopeia', name: 'Cassiopeia',
-        stars: [
-          { n: 'Caph',      b: 'β Cas', ra: 0.153, dec: 59.150, mag: 2.27, ly: 55,  sp: 'F2III', col: '#fff4df' },
-          { n: 'Schedar',   b: 'α Cas', ra: 0.675, dec: 56.537, mag: 2.23, ly: 228, sp: 'K0III', col: '#ffcc92' },
-          { n: 'Gamma Cas', b: 'γ Cas', ra: 0.945, dec: 60.717, mag: 2.47, ly: 550, sp: 'B0.5',  col: '#b2d7ff' },
-          { n: 'Ruchbah',   b: 'δ Cas', ra: 1.430, dec: 60.235, mag: 2.68, ly: 99,  sp: 'A5III', col: '#f2f6ff' },
-          { n: 'Segin',     b: 'ε Cas', ra: 1.906, dec: 63.670, mag: 3.37, ly: 440, sp: 'B3III', col: '#b8dcff' },
-        ],
-        edges: [[0,1],[1,2],[2,3],[3,4]],
-      },
-      {
-        id: 'scorpius', name: 'Scorpius',
-        stars: [
-          { n: 'Graffias', b: 'β Sco', ra: 16.091, dec: -19.805, mag: 2.62, ly: 404, sp: 'B1V',  col: '#b6d9ff' },
-          { n: 'Dschubba', b: 'δ Sco', ra: 16.006, dec: -22.622, mag: 2.32, ly: 440, sp: 'B0.3', col: '#a8d1ff' },
-          { n: 'Antares',  b: 'α Sco', ra: 16.490, dec: -26.432, mag: 0.96, ly: 550, sp: 'M1.5', col: '#ff7d54' },
-          { n: 'Larawag',  b: 'ε Sco', ra: 16.836, dec: -34.293, mag: 2.29, ly: 64,  sp: 'K1III',col: '#ffcf98' },
-          { n: 'Sargas',   b: 'θ Sco', ra: 17.622, dec: -42.998, mag: 1.87, ly: 300, sp: 'F0II', col: '#fff2d6' },
-          { n: 'Shaula',   b: 'λ Sco', ra: 17.560, dec: -37.104, mag: 1.63, ly: 570, sp: 'B2IV', col: '#b8dcff' },
-        ],
-        edges: [[0,1],[1,2],[2,3],[3,4],[4,5]],
-      },
-      {
-        id: 'cygnus', name: 'Cygnus',
-        stars: [
-          { n: 'Deneb',   b: 'α Cyg', ra: 20.690, dec: 45.280, mag: 1.25, ly: 2615, sp: 'A2Ia', col: '#e7f2ff' },
-          { n: 'Sadr',    b: 'γ Cyg', ra: 20.370, dec: 40.257, mag: 2.20, ly: 1800, sp: 'F8Ib', col: '#fff1d1' },
-          { n: 'Albireo', b: 'β Cyg', ra: 19.512, dec: 27.960, mag: 3.08, ly: 430,  sp: 'K3II', col: '#ffce90' },
-          { n: 'Gienah',  b: 'ε Cyg', ra: 20.770, dec: 33.970, mag: 2.46, ly: 73,   sp: 'K0III',col: '#ffd4a3' },
-          { n: 'Fawaris', b: 'δ Cyg', ra: 19.750, dec: 45.131, mag: 2.87, ly: 165,  sp: 'B9.5', col: '#d2e8ff' },
-        ],
-        edges: [[0,1],[1,2],[3,1],[1,4]],
-      },
-      {
-        id: 'lyra', name: 'Lyra',
-        stars: [
-          { n: 'Vega',    b: 'α Lyr', ra: 18.616, dec: 38.784, mag: 0.03, ly: 25,  sp: 'A0V',  col: '#d9ecff' },
-          { n: 'Epsilon', b: 'ε Lyr', ra: 18.739, dec: 39.670, mag: 4.67, ly: 162, sp: 'A4V',  col: '#eaf3ff' },
-          { n: 'Zeta',    b: 'ζ Lyr', ra: 18.746, dec: 37.605, mag: 4.36, ly: 154, sp: 'A7V',  col: '#f2f7ff' },
-          { n: 'Sheliak', b: 'β Lyr', ra: 18.835, dec: 33.363, mag: 3.52, ly: 960, sp: 'B7V',  col: '#c5e2ff' },
-          { n: 'Sulafat', b: 'γ Lyr', ra: 18.982, dec: 32.690, mag: 3.24, ly: 635, sp: 'B9III',col: '#d2e7ff' },
-        ],
-        edges: [[0,1],[1,2],[2,3],[3,4],[4,2]],
-      },
-    ];
+    <section class="panel" id="s2">
+      <div class="bg-word w-sco">SCORPIUS</div>
+      <div class="sec-cap">
+        <p class="sec-idx">03 · Galactic Core</p>
+        <p class="sec-sub">The Scorpion · 550 ly</p>
+      </div>
+    </section>
 
-    const R = 18;
-    function raDecToVec(raHours, decDeg, radius = R) {
-      const ra = (raHours / 24) * Math.PI * 2;
-      const dec = (decDeg * Math.PI) / 180;
-      return [
-        radius * Math.cos(dec) * Math.cos(ra),
-        radius * Math.sin(dec),
-        radius * Math.cos(dec) * Math.sin(ra),
-      ];
-    }
+    <section class="panel" id="s3">
+      <div class="bg-word w-cyg">CYGNUS</div>
+      <div class="sec-cap">
+        <p class="sec-idx">04 · Milky Way Plane</p>
+        <p class="sec-sub">The Northern Cross · 2,615 ly</p>
+      </div>
+    </section>
 
-    const linesBtn = document.getElementById('linesBtn');
-    const labelsBtn = document.getElementById('labelsBtn');
-    const audioBtn = document.getElementById('audioBtn');
-    const dock = document.getElementById('dock');
-    const labelsLayer = document.getElementById('labels');
-    const coordReadout = document.getElementById('coordReadout');
-    const starCard = document.getElementById('starCard');
-    const cardClose = document.getElementById('cardClose');
+    <section class="panel panel-build" id="s4">
+      <div class="bg-word w-build">BUILD</div>
+      <div class="build-card" id="buildCard">
+        <div class="build-head">
+          <h2>Atlas Studio</h2>
+          <span class="build-meta" id="buildMeta">600 stars · 1.0x glow</span>
+        </div>
+        <div class="ctrl-grid">
+          <div class="ctrl">
+            <div>
+              <span class="ctrl-lbl">Star Density</span>
+              <span class="ctrl-val" id="valDensity">600</span>
+            </div>
+            <div class="steps">
+              <button class="step" data-k="density" data-d="-100" type="button">−</button>
+              <button class="step" data-k="density" data-d="100" type="button">+</button>
+            </div>
+          </div>
+          <div class="ctrl">
+            <div>
+              <span class="ctrl-lbl">Line Glow</span>
+              <span class="ctrl-val" id="valGlow">1.0</span>
+            </div>
+            <div class="steps">
+              <button class="step" data-k="glow" data-d="-0.2" type="button">−</button>
+              <button class="step" data-k="glow" data-d="0.2" type="button">+</button>
+            </div>
+          </div>
+        </div>
+        <div class="build-row">
+          <div class="swatches" id="swatches">
+            <button class="swatch active" data-col="#182033" style="background:#182033" aria-label="Obsidian"></button>
+            <button class="swatch" data-col="#b91c3a" style="background:#b91c3a" aria-label="Antares"></button>
+            <button class="swatch" data-col="#0284c7" style="background:#0284c7" aria-label="Rigel"></button>
+            <button class="swatch" data-col="#0f766e" style="background:#0f766e" aria-label="Cygnus"></button>
+          </div>
+          <div class="actions">
+            <button class="btn on" id="mythBtn" type="button">MYTH LINES</button>
+            <button class="btn dark" id="saveBtn" type="button">SAVE PNG</button>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
 
-    let showLines = true;
-    let showLabels = true;
-    let activeCon = 'all';
+  <p class="hint">DRAG TO TILT · HOLD FOR STAR INFO · TAP FOR METEOR</p>
 
-    // Web Audio generative deep-space pad + chime
-    let audioCtx = null, padGain = null, audioOn = false;
-    function ensureAudio() {
-      if (audioCtx) return;
-      const AC = window.AudioContext || window.webkitAudioContext;
-      if (!AC) return;
-      audioCtx = new AC();
-      const lp = audioCtx.createBiquadFilter();
-      lp.type = 'lowpass'; lp.frequency.value = 210;
-      padGain = audioCtx.createGain(); padGain.gain.value = 0;
-      lp.connect(padGain).connect(audioCtx.destination);
-      [65.41, 98.0].forEach((f) => {
-        const o = audioCtx.createOscillator();
-        o.type = 'sine'; o.frequency.value = f;
-        o.connect(lp); o.start();
-      });
-    }
-    function ping(freq = 523.25) {
-      if (!audioOn || !audioCtx) return;
-      const now = audioCtx.currentTime;
-      const o = audioCtx.createOscillator();
-      const g = audioCtx.createGain();
-      o.type = 'sine'; o.frequency.setValueAtTime(freq, now);
-      g.gain.setValueAtTime(0.0001, now);
-      g.gain.linearRampToValueAtTime(0.07, now + 0.02);
-      g.gain.exponentialRampToValueAtTime(0.0001, now + 1.2);
-      o.connect(g).connect(audioCtx.destination);
-      o.start(now); o.stop(now + 1.25);
-    }
-    audioBtn.addEventListener('click', () => {
-      ensureAudio();
-      audioOn = !audioOn;
-      audioBtn.classList.toggle('on', audioOn);
-      if (audioCtx && padGain) {
-        if (audioCtx.state === 'suspended') audioCtx.resume().catch(() => {});
-        padGain.gain.setTargetAtTime(audioOn ? 0.04 : 0, audioCtx.currentTime, 0.3);
-      }
-      if (audioOn) ping(587.33);
-    });
-    cardClose.addEventListener('click', () => starCard.classList.remove('open'));
-
-    // Build constellation pills
-    const pills = [];
-    [{ id: 'all', name: 'ALL SKY' }, ...CATALOG].forEach((c) => {
-      const b = document.createElement('button');
-      b.className = 'pill' + (c.id === 'all' ? ' active' : '');
-      b.textContent = c.name.toUpperCase();
-      b.dataset.id = c.id;
-      dock.appendChild(b);
-      pills.push(b);
-    });
-
-    async function boot() {
-      const THREE = await import('https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js');
-      const canvas = document.getElementById('sky');
-      const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true, powerPreference: 'high-performance' });
-      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.75));
-      renderer.setSize(window.innerWidth, window.innerHeight);
-
-      const scene = new THREE.Scene();
-      const camera = new THREE.PerspectiveCamera(56, window.innerWidth / window.innerHeight, 0.1, 120);
-      camera.position.set(0, 0, 0.01);
-
-      // Procedural soft radial glow texture (zero external images)
-      function makeGlowTexture() {
-        const c = document.createElement('canvas');
-        c.width = c.height = 64;
-        const ctx = c.getContext('2d');
-        const g = ctx.createRadialGradient(32, 32, 0, 32, 32, 32);
-        g.addColorStop(0, 'rgba(255,255,255,1)');
-        g.addColorStop(0.22, 'rgba(255,255,255,0.85)');
-        g.addColorStop(0.55, 'rgba(125,211,252,0.22)');
-        g.addColorStop(1, 'rgba(0,0,0,0)');
-        ctx.fillStyle = g;
-        ctx.fillRect(0, 0, 64, 64);
-        const tex = new THREE.CanvasTexture(c);
-        return tex;
-      }
-      const glowTex = makeGlowTexture();
-
-      // 1,200 background deep-sky field stars
-      const BG_N = 1200;
-      const bgPos = new Float32Array(BG_N * 3);
-      const bgCol = new Float32Array(BG_N * 3);
-      const palette = [new THREE.Color('#cce6ff'), new THREE.Color('#ffffff'), new THREE.Color('#ffe8c4'), new THREE.Color('#9fd3ff')];
-      for (let i = 0; i < BG_N; i++) {
-        const u = Math.random(), v = Math.random();
-        const th = u * Math.PI * 2;
-        const ph = Math.acos(2 * v - 1);
-        const rr = 28 + Math.random() * 14;
-        bgPos[i * 3] = rr * Math.sin(ph) * Math.cos(th);
-        bgPos[i * 3 + 1] = rr * Math.cos(ph);
-        bgPos[i * 3 + 2] = rr * Math.sin(ph) * Math.sin(th);
-        const c = palette[i % palette.length];
-        const dim = 0.45 + Math.random() * 0.55;
-        bgCol[i * 3] = c.r * dim; bgCol[i * 3 + 1] = c.g * dim; bgCol[i * 3 + 2] = c.b * dim;
-      }
-      const bgGeo = new THREE.BufferGeometry();
-      bgGeo.setAttribute('position', new THREE.BufferAttribute(bgPos, 3));
-      bgGeo.setAttribute('color', new THREE.BufferAttribute(bgCol, 3));
-      const bgMat = new THREE.PointsMaterial({
-        size: 0.42, map: glowTex, vertexColors: true, transparent: true,
-        opacity: 0.85, depthWrite: false, blending: THREE.AdditiveBlending
-      });
-      scene.add(new THREE.Points(bgGeo, bgMat));
-
-      // Constellation star sprites, lines, and HTML labels
-      const starMeshes = [];
-      const lineGroups = new Map();
-      const conCenters = new Map();
-      const labelEls = [];
-
-      const makeLabel = (text, cls, posVec, conId) => {
-        const el = document.createElement('div');
-        el.className = cls;
-        el.textContent = text;
-        labelsLayer.appendChild(el);
-        labelEls.push({ el, pos: posVec, conId, isCon: cls === 'con-label' });
+  <script>
+    (() => {
+      const BG_HEX = ['#060b18', '#210918', '#091e4a', '#052026', '#f4efe6'];
+      const parseHex = (h) => {
+        const n = parseInt(h.slice(1), 16);
+        return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
       };
+      const BG_RGB = BG_HEX.map(parseHex);
+      const lerp = (a, b, t) => a + (b - a) * t;
+      const smooth = (t) => t * t * (3 - 2 * t);
 
-      for (const con of CATALOG) {
-        const vecs = con.stars.map((s) => new THREE.Vector3(...raDecToVec(s.ra, s.dec, R)));
-        const center = new THREE.Vector3();
-        vecs.forEach((v) => center.add(v));
-        center.divideScalar(vecs.length).normalize().multiplyScalar(R);
-        conCenters.set(con.id, center);
-        makeLabel(con.name, 'con-label', center, con.id);
+      // Accurate normalized constellation coordinates (centered around 0,0) + real spectral tints
+      const CONSTELLATIONS = [
+        {
+          name: 'ORION',
+          anchor: 'Betelgeuse · M1-2 · 548 ly',
+          stars: [
+            { n: 'Betelgeuse', x: -0.44, y: -0.52, r: 6.2, c: '#ff8c5a', sp: 'M1-2', ly: '548 ly' },
+            { n: 'Bellatrix',  x:  0.34, y: -0.44, r: 4.4, c: '#b9dcff', sp: 'B2III', ly: '250 ly' },
+            { n: 'Mintaka',    x:  0.14, y:  0.02, r: 3.8, c: '#a8d1ff', sp: 'O9.5', ly: '1,200 ly' },
+            { n: 'Alnilam',    x: -0.02, y:  0.08, r: 4.4, c: '#b8dcff', sp: 'B0Ia', ly: '2,000 ly' },
+            { n: 'Alnitak',    x: -0.18, y:  0.14, r: 4.1, c: '#9ecbff', sp: 'O9.7', ly: '1,260 ly' },
+            { n: 'Saiph',      x: -0.34, y:  0.62, r: 4.0, c: '#b9ddff', sp: 'B0.5', ly: '650 ly' },
+            { n: 'Rigel',      x:  0.42, y:  0.54, r: 6.0, c: '#c9e6ff', sp: 'B8Ia', ly: '863 ly' },
+          ],
+          edges: [[0,1],[0,4],[1,2],[2,3],[3,4],[2,6],[4,5],[5,6]],
+          myth: [[0,-0.44,-0.52],[-0.58,-0.22],[-0.62,0.18]],
+        },
+        {
+          name: 'CASSIOPEIA',
+          anchor: 'Schedar · K0III · 228 ly',
+          stars: [
+            { n: 'Caph',      x: -0.68, y:  0.18, r: 4.2, c: '#fff3db', sp: 'F2III', ly: '55 ly' },
+            { n: 'Schedar',   x: -0.34, y: -0.22, r: 4.8, c: '#ffc98b', sp: 'K0III', ly: '228 ly' },
+            { n: 'Gamma Cas', x:  0.02, y:  0.16, r: 4.3, c: '#b5d8ff', sp: 'B0.5',  ly: '550 ly' },
+            { n: 'Ruchbah',   x:  0.34, y: -0.28, r: 4.0, c: '#eff5ff', sp: 'A5III', ly: '99 ly' },
+            { n: 'Segin',     x:  0.68, y:  0.12, r: 3.6, c: '#b8dcff', sp: 'B3III', ly: '440 ly' },
+          ],
+          edges: [[0,1],[1,2],[2,3],[3,4]],
+          myth: [],
+        },
+        {
+          name: 'SCORPIUS',
+          anchor: 'Antares · M1.5 · 550 ly',
+          stars: [
+            { n: 'Graffias', x: -0.58, y: -0.56, r: 3.9, c: '#b6d9ff', sp: 'B1V',  ly: '404 ly' },
+            { n: 'Dschubba', x: -0.44, y: -0.36, r: 4.2, c: '#a8d1ff', sp: 'B0.3', ly: '440 ly' },
+            { n: 'Antares',  x: -0.14, y: -0.12, r: 6.0, c: '#ff6e4a', sp: 'M1.5', ly: '550 ly' },
+            { n: 'Larawag',  x:  0.04, y:  0.22, r: 4.0, c: '#ffcf98', sp: 'K1III',ly: '64 ly' },
+            { n: 'Sargas',   x:  0.18, y:  0.54, r: 4.5, c: '#fff0d0', sp: 'F0II', ly: '300 ly' },
+            { n: 'Shaula',   x:  0.54, y:  0.42, r: 4.8, c: '#b8dcff', sp: 'B2IV', ly: '570 ly' },
+            { n: 'Lesath',   x:  0.48, y:  0.26, r: 3.6, c: '#cfe7ff', sp: 'B2IV', ly: '580 ly' },
+          ],
+          edges: [[0,1],[1,2],[2,3],[3,4],[4,5],[5,6]],
+          myth: [],
+        },
+        {
+          name: 'CYGNUS',
+          anchor: 'Deneb · A2Ia · 2,615 ly',
+          stars: [
+            { n: 'Deneb',   x:  0.0,  y: -0.62, r: 5.8, c: '#e8f3ff', sp: 'A2Ia', ly: '2,615 ly' },
+            { n: 'Sadr',    x:  0.0,  y: -0.06, r: 4.7, c: '#fff1cf', sp: 'F8Ib', ly: '1,800 ly' },
+            { n: 'Albireo', x:  0.0,  y:  0.62, r: 4.0, c: '#ffcb88', sp: 'K3II', ly: '430 ly' },
+            { n: 'Gienah',  x: -0.62, y:  0.06, r: 4.2, c: '#ffd4a3', sp: 'K0III',ly: '73 ly' },
+            { n: 'Fawaris', x:  0.62, y: -0.14, r: 3.9, c: '#d4e9ff', sp: 'B9.5', ly: '165 ly' },
+          ],
+          edges: [[0,1],[1,2],[3,1],[1,4]],
+          myth: [],
+        },
+      ];
 
-        const group = new THREE.Group();
-        for (const [a, b] of con.edges) {
-          const lg = new THREE.BufferGeometry().setFromPoints([vecs[a], vecs[b]]);
-          const lm = new THREE.LineBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.48 });
-          group.add(new THREE.Line(lg, lm));
-        }
-        scene.add(group);
-        lineGroups.set(con.id, group);
+      const canvas = document.getElementById('sky');
+      const ctx = canvas.getContext('2d');
+      const audioBtn = document.getElementById('audioBtn');
+      const anchorReadout = document.getElementById('anchorReadout');
+      const dotBtns = [...document.querySelectorAll('.dot-nav')];
+      const panels = [...document.querySelectorAll('.panel')];
+      const buildCard = document.getElementById('buildCard');
+      const buildMeta = document.getElementById('buildMeta');
+      const valDensity = document.getElementById('valDensity');
+      const valGlow = document.getElementById('valGlow');
+      const mythBtn = document.getElementById('mythBtn');
+      const saveBtn = document.getElementById('saveBtn');
+      const swatches = [...document.querySelectorAll('.swatch')];
 
-        con.stars.forEach((s, idx) => {
-          const sm = new THREE.SpriteMaterial({
-            map: glowTex, color: new THREE.Color(s.col),
-            transparent: true, blending: THREE.AdditiveBlending, depthWrite: false
-          });
-          const sp = new THREE.Sprite(sm);
-          sp.position.copy(vecs[idx]);
-          const size = Math.max(0.55, 1.85 - s.mag * 0.28);
-          sp.scale.set(size, size, 1);
-          sp.userData = { star: s, conName: con.name, conId: con.id };
-          scene.add(sp);
-          starMeshes.push(sp);
-          if (s.mag < 2.5 || con.id === 'lyra') {
-            makeLabel(s.n, 'star-label', vecs[idx], con.id);
-          }
-        });
+      const cfg = { density: 600, glow: 1.0, myth: true, color: '#182033' };
+      const syncBuild = () => {
+        valDensity.textContent = cfg.density;
+        valGlow.textContent = cfg.glow.toFixed(1);
+        buildMeta.textContent = `${cfg.density} stars · ${cfg.glow.toFixed(1)}x glow`;
+        mythBtn.classList.toggle('on', cfg.myth);
+        swatches.forEach((s) => s.classList.toggle('active', s.dataset.col === cfg.color));
+      };
+      syncBuild();
+
+      document.querySelectorAll('.step').forEach((b) => b.addEventListener('click', (e) => {
+        e.stopPropagation();
+        if (b.dataset.k === 'density') cfg.density = Math.max(200, Math.min(900, cfg.density + parseInt(b.dataset.d, 10)));
+        if (b.dataset.k === 'glow') cfg.glow = Math.max(0.4, Math.min(2.2, +(cfg.glow + parseFloat(b.dataset.d)).toFixed(1)));
+        syncBuild();
+        chime(4);
+      }));
+      swatches.forEach((s) => s.addEventListener('click', (e) => {
+        e.stopPropagation();
+        cfg.color = s.dataset.col;
+        syncBuild();
+        chime(5);
+      }));
+      mythBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        cfg.myth = !cfg.myth;
+        syncBuild();
+        chime(2);
+      });
+      saveBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        try {
+          const link = document.createElement('a');
+          link.download = 'astris-constellation.png';
+          link.href = canvas.toDataURL('image/png');
+          link.click();
+          saveBtn.textContent = 'SAVED!';
+          setTimeout(() => { saveBtn.textContent = 'SAVE PNG'; }, 1400);
+        } catch (_) {}
+      });
+      dotBtns.forEach((d) => d.addEventListener('click', (e) => {
+        e.stopPropagation();
+        panels[+d.dataset.sec]?.scrollIntoView({ behavior: 'smooth' });
+      }));
+
+      // Web Audio pentatonic chimes
+      const SCALE = [261.63, 293.66, 329.63, 392.0, 440.0, 523.25, 587.33];
+      let audioCtx = null, audioOn = false;
+      function chime(i = -1) {
+        if (!audioOn) return;
+        const AC = window.AudioContext || window.webkitAudioContext;
+        if (!AC) return;
+        if (!audioCtx) audioCtx = new AC();
+        if (audioCtx.state === 'suspended') audioCtx.resume().catch(() => {});
+        const f = SCALE[i >= 0 ? i % SCALE.length : (Math.random() * SCALE.length) | 0];
+        const now = audioCtx.currentTime;
+        const o = audioCtx.createOscillator(), g = audioCtx.createGain();
+        o.type = 'sine'; o.frequency.setValueAtTime(f, now);
+        g.gain.setValueAtTime(0.0001, now);
+        g.gain.linearRampToValueAtTime(0.09, now + 0.02);
+        g.gain.exponentialRampToValueAtTime(0.0001, now + 1.3);
+        o.connect(g).connect(audioCtx.destination);
+        o.start(now); o.stop(now + 1.35);
       }
-
-      // Camera look spherical angles (inside celestial sphere!)
-      let yaw = (5.55 / 24) * Math.PI * 2;
-      let pitch = 0.0;
-      let targetYaw = yaw, targetPitch = pitch;
-      let fov = 56, targetFov = 56;
-
-      function focusOn(id) {
-        activeCon = id;
-        pills.forEach((p) => p.classList.toggle('active', p.dataset.id === id));
-        if (id === 'all') {
-          targetFov = 60;
-        } else {
-          const c = conCenters.get(id);
-          if (c) {
-            targetYaw = Math.atan2(c.z, c.x);
-            targetPitch = Math.asin(Math.max(-0.98, Math.min(0.98, c.y / c.length())));
-            targetFov = 40;
-          }
-        }
-        for (const [cid, grp] of lineGroups.entries()) {
-          grp.children.forEach((l) => {
-            l.material.opacity = (id === 'all' || cid === id) ? 0.65 : 0.14;
-          });
-        }
-        ping(id === 'all' ? 392 : 659.25);
-      }
-
-      pills.forEach((p) => p.addEventListener('click', () => focusOn(p.dataset.id)));
-      linesBtn.addEventListener('click', () => {
-        showLines = !showLines;
-        linesBtn.classList.toggle('on', showLines);
-        lineGroups.forEach((g) => { g.visible = showLines; });
-      });
-      labelsBtn.addEventListener('click', () => {
-        showLabels = !showLabels;
-        labelsBtn.classList.toggle('on', showLabels);
-        labelsLayer.style.display = showLabels ? 'block' : 'none';
+      audioBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        audioOn = !audioOn;
+        audioBtn.textContent = audioOn ? 'AUDIO: ON' : 'AUDIO: OFF';
+        if (audioOn) chime(3);
       });
 
-      // Touch drag + tap raycaster
-      const raycaster = new THREE.Raycaster();
-      const pointer = new THREE.Vector2();
-      let dragging = false, moved = false, lx = 0, ly = 0;
+      // Resize with capped DPR <= 1.75
+      let W = 0, H = 0;
+      const resize = () => {
+        const dpr = Math.min(window.devicePixelRatio || 1, 1.75);
+        W = window.innerWidth; H = window.innerHeight;
+        canvas.width = Math.round(W * dpr);
+        canvas.height = Math.round(H * dpr);
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      };
+      window.addEventListener('resize', resize);
+      resize();
 
-      canvas.addEventListener('pointerdown', (e) => {
-        dragging = true; moved = false;
-        lx = e.clientX; ly = e.clientY;
-      });
-      window.addEventListener('pointermove', (e) => {
-        if (!dragging) return;
-        const dx = e.clientX - lx, dy = e.clientY - ly;
-        if (Math.hypot(dx, dy) > 4) moved = true;
-        lx = e.clientX; ly = e.clientY;
-        targetYaw -= dx * 0.0045;
-        targetPitch = Math.max(-1.35, Math.min(1.35, targetPitch + dy * 0.0045));
-      });
-      window.addEventListener('pointerup', (e) => {
-        if (dragging && !moved) {
-          pointer.x = (e.clientX / window.innerWidth) * 2 - 1;
-          pointer.y = -(e.clientY / window.innerHeight) * 2 + 1;
-          raycaster.setFromCamera(pointer, camera);
-          const hits = raycaster.intersectObjects(starMeshes);
-          if (hits.length) {
-            const { star, conName } = hits[0].object.userData;
-            document.getElementById('cardName').textContent = star.n;
-            document.getElementById('cardCon').textContent = `${conName} · ${star.b}`;
-            document.getElementById('cardMag').textContent = star.mag.toFixed(2);
-            document.getElementById('cardDist').textContent = `${star.ly} ly`;
-            document.getElementById('cardSpec').textContent = star.sp;
-            document.getElementById('cardRa').textContent = `${star.ra.toFixed(1)}h/${star.dec >= 0 ? '+' : ''}${Math.round(star.dec)}°`;
-            starCard.classList.add('open');
-            ping(440 + (4 - star.mag) * 90);
-          } else {
-            starCard.classList.remove('open');
-          }
-        }
-        dragging = false;
-      });
-      canvas.addEventListener('wheel', (e) => {
-        targetFov = Math.max(24, Math.min(78, targetFov + e.deltaY * 0.03));
+      // 900 pre-seeded drifting background stars (display count controlled by cfg.density)
+      const MAX_STARS = 900;
+      const stars = Array.from({ length: MAX_STARS }, () => ({
+        x: Math.random(), y: Math.random(),
+        r: 0.6 + Math.random() * 1.6,
+        vx: (Math.random() - 0.5) * 0.00018,
+        vy: (Math.random() - 0.5) * 0.00012,
+        ph: Math.random() * Math.PI * 2,
+        tint: ['#ffffff', '#cce6ff', '#ffe6c7', '#b6dcff'][Math.floor(Math.random() * 4)],
+      }));
+      const meteors = [];
+
+      // Drag parallax-tilt + press-and-hold + tap shooting star
+      let holding = false, holdBright = 0, downAt = 0, dx = 0, dy = 0, tiltX = 0, tiltY = 0, targetTX = 0, targetTY = 0;
+      const ignore = (el) => buildCard.contains(el) || el.closest('.audio-btn, .dots');
+
+      window.addEventListener('pointerdown', (e) => {
+        if (ignore(e.target)) return;
+        holding = true; downAt = performance.now(); dx = e.clientX; dy = e.clientY;
       }, { passive: true });
-
-      window.addEventListener('resize', () => {
-        camera.aspect = window.innerWidth / window.innerHeight;
-        camera.updateProjectionMatrix();
-        renderer.setSize(window.innerWidth, window.innerHeight);
+      window.addEventListener('pointermove', (e) => {
+        if (!holding) return;
+        targetTX = Math.max(-42, Math.min(42, targetTX + (e.clientX - dx) * 0.25));
+        targetTY = Math.max(-32, Math.min(32, targetTY + (e.clientY - dy) * 0.25));
+        dx = e.clientX; dy = e.clientY;
+      }, { passive: true });
+      window.addEventListener('pointerup', (e) => {
+        if (holding && performance.now() - downAt < 230) {
+          meteors.push({ x: e.clientX || W * 0.25, y: e.clientY || H * 0.2, vx: 9.5, vy: 5.2, life: 1 });
+          chime();
+        }
+        holding = false;
       });
+      window.addEventListener('pointercancel', () => { holding = false; });
 
-      const proj = new THREE.Vector3();
-      const look = new THREE.Vector3();
+      function getScroll() {
+        const h = Math.max(1, window.innerHeight);
+        const maxS = Math.max(1, document.documentElement.scrollHeight - h);
+        const p = window.scrollY >= maxS - 20 ? 4 : Math.max(0, Math.min(4, window.scrollY / h));
+        const idx = Math.min(3, Math.floor(p));
+        const frac = p - idx;
+        const eased = idx === 3 ? smooth(Math.min(1, frac * 1.4)) : smooth(frac);
+        const warp = p >= 3.74 ? 0 : Math.pow(Math.sin(frac * Math.PI), 1.4);
+        let bgCss = '#f4efe6';
+        if (p < 3.74) {
+          const A = BG_RGB[idx], B = BG_RGB[idx + 1];
+          bgCss = `rgb(${Math.round(lerp(A[0], B[0], eased))},${Math.round(lerp(A[1], B[1], eased))},${Math.round(lerp(A[2], B[2], eased))})`;
+        }
+        document.documentElement.style.setProperty('--bg', bgCss);
+        document.body.classList.toggle('is-cream', p > 3.38);
+        const active = Math.round(p);
+        dotBtns.forEach((d, i) => d.classList.toggle('active', i === active));
+        return { p, idx, frac, active, warp, bgCss };
+      }
 
-      function animate(t) {
-        yaw += (targetYaw - yaw) * 0.08;
-        pitch += (targetPitch - pitch) * 0.08;
-        fov += (targetFov - fov) * 0.08;
-        camera.fov = fov;
-        camera.updateProjectionMatrix();
+      let t = 0;
+      function frame() {
+        t += 0.016;
+        const ss = getScroll();
+        tiltX += (targetTX - tiltX) * 0.08;
+        tiltY += (targetTY - tiltY) * 0.08;
+        holdBright += ((holding ? 1 : 0) - holdBright) * 0.12;
 
-        look.set(
-          Math.cos(pitch) * Math.cos(yaw),
-          Math.sin(pitch),
-          Math.cos(pitch) * Math.sin(yaw)
-        );
-        camera.lookAt(look);
+        // Paint crisp background onto canvas (so SAVE PNG includes it!)
+        ctx.fillStyle = ss.bgCss;
+        ctx.fillRect(0, 0, W, H);
 
-        // Update live RA/Dec readout
-        const normRa = (((yaw / (Math.PI * 2)) * 24) % 24 + 24) % 24;
-        const rh = Math.floor(normRa);
-        const rm = Math.floor((normRa - rh) * 60);
-        const dd = Math.round((pitch * 180) / Math.PI);
-        coordReadout.textContent = `J2000 · RA ${String(rh).padStart(2,'0')}h ${String(rm).padStart(2,'0')}m · DEC ${dd >= 0 ? '+' : ''}${dd}°`;
+        const isCream = ss.p > 3.45;
+        const cx = W * 0.5 + tiltX * 0.6;
+        const cy = (isCream ? H * 0.34 : H * 0.52) + tiltY * 0.6;
+        const scale = Math.min(W, H) * (isCream ? 0.25 : 0.33);
 
-        // Project labels cleanly
-        if (showLabels) {
-          const w = window.innerWidth, h = window.innerHeight;
-          for (const item of labelEls) {
-            proj.copy(item.pos).project(camera);
-            const visible = proj.z < 1 && proj.x > -1.08 && proj.x < 1.08 && proj.y > -1.08 && proj.y < 1.08;
-            if (!visible) { item.el.style.display = 'none'; continue; }
-            item.el.style.display = 'block';
-            item.el.style.left = `${(proj.x * 0.5 + 0.5) * w}px`;
-            item.el.style.top = `${(-proj.y * 0.5 + 0.5) * h}px`;
-            item.el.style.opacity = (activeCon === 'all' || item.conId === activeCon) ? (item.isCon ? '0.68' : '0.92') : '0.16';
+        // Drifting field stars + exploding warp streaks between sections
+        for (let i = 0; i < cfg.density; i++) {
+          const s = stars[i];
+          s.x = (s.x + s.vx + 1) % 1;
+          s.y = (s.y + s.vy + 1) % 1;
+          const sx = s.x * W + tiltX * (0.25 + s.r * 0.2);
+          const sy = s.y * H + tiltY * (0.25 + s.r * 0.2);
+          const tw = 0.45 + 0.55 * Math.sin(t * 2 + s.ph);
+          if (ss.warp > 0.08) {
+            const dxw = (sx - W / 2) * ss.warp * 0.16;
+            const dyw = (sy - H / 2) * ss.warp * 0.16;
+            ctx.strokeStyle = isCream ? cfg.color : s.tint;
+            ctx.globalAlpha = 0.45 * ss.warp;
+            ctx.lineWidth = s.r * 0.9;
+            ctx.beginPath();
+            ctx.moveTo(sx, sy);
+            ctx.lineTo(sx + dxw, sy + dyw);
+            ctx.stroke();
           }
+          ctx.globalAlpha = tw * (isCream ? 0.28 : 0.85);
+          ctx.fillStyle = isCream ? cfg.color : s.tint;
+          ctx.beginPath();
+          ctx.arc(sx, sy, s.r, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        ctx.globalAlpha = 1;
+
+        // Active constellation (BUILD displays Orion cleanly above card)
+        const conIdx = Math.min(3, ss.active === 4 ? 0 : ss.active);
+        const con = CONSTELLATIONS[conIdx];
+        if (holding && ss.active < 4) {
+          anchorReadout.textContent = con.anchor;
+          anchorReadout.classList.add('show');
+        } else {
+          anchorReadout.classList.remove('show');
         }
 
-        // Gentle twinkle
-        bgMat.opacity = 0.78 + Math.sin(t * 0.0012) * 0.08;
-        renderer.render(scene, camera);
-        requestAnimationFrame(animate);
-      }
-      requestAnimationFrame(animate);
-    }
+        const lineCol = isCream ? cfg.color : '#7dd3fc';
+        const lineAlpha = Math.min(1, (0.34 + holdBright * 0.58) * cfg.glow * (1 - ss.warp * 0.7));
 
-    boot();
+        if (cfg.myth) {
+          ctx.save();
+          ctx.strokeStyle = lineCol;
+          ctx.lineWidth = 1.6 + holdBright * 1.1;
+          ctx.shadowColor = isCream ? 'transparent' : '#38bdf8';
+          ctx.shadowBlur = isCream ? 0 : 10 * cfg.glow;
+          ctx.globalAlpha = lineAlpha;
+          ctx.beginPath();
+          for (const [a, b] of con.edges) {
+            const sa = con.stars[a], sb = con.stars[b];
+            const ex = ss.warp * 120;
+            ctx.moveTo(cx + sa.x * scale + sa.x * ex, cy + sa.y * scale + sa.y * ex);
+            ctx.lineTo(cx + sb.x * scale + sb.x * ex, cy + sb.y * scale + sb.y * ex);
+          }
+          ctx.stroke();
+          ctx.restore();
+        }
+
+        // Draw constellation stars with realistic spectral tints
+        for (const st of con.stars) {
+          const ex = ss.warp * 140;
+          const px = cx + st.x * scale + st.x * ex;
+          const py = cy + st.y * scale + st.y * ex;
+          const col = isCream ? cfg.color : st.c;
+          ctx.save();
+          ctx.fillStyle = col;
+          ctx.shadowColor = col;
+          ctx.shadowBlur = isCream ? 0 : 16 * cfg.glow + holdBright * 12;
+          ctx.beginPath();
+          ctx.arc(px, py, st.r * (0.95 + holdBright * 0.25), 0, Math.PI * 2);
+          ctx.fill();
+          ctx.fillStyle = isCream ? '#f4efe6' : '#ffffff';
+          ctx.beginPath();
+          ctx.arc(px, py, st.r * 0.42, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.restore();
+        }
+
+        // Shooting stars on tap
+        for (let i = meteors.length - 1; i >= 0; i--) {
+          const m = meteors[i];
+          m.x += m.vx; m.y += m.vy; m.life -= 0.025;
+          if (m.life <= 0) { meteors.splice(i, 1); continue; }
+          ctx.save();
+          const grad = ctx.createLinearGradient(m.x, m.y, m.x - m.vx * 9, m.y - m.vy * 9);
+          grad.addColorStop(0, isCream ? cfg.color : '#ffffff');
+          grad.addColorStop(1, 'transparent');
+          ctx.strokeStyle = grad;
+          ctx.lineWidth = 2.2;
+          ctx.globalAlpha = m.life;
+          ctx.beginPath();
+          ctx.moveTo(m.x, m.y);
+          ctx.lineTo(m.x - m.vx * 9, m.y - m.vy * 9);
+          ctx.stroke();
+          ctx.restore();
+        }
+
+        requestAnimationFrame(frame);
+      }
+      requestAnimationFrame(frame);
+    })();
   </script>
 </body>
 </html>
