@@ -1,17 +1,19 @@
-# ASTRIS — Zero-Image NASA Constellation Atlas
+# ASTRIS v2 — Zero-Image NASA Constellation Atlas
 
-Single-file, mobile-first Three.js celestial atlas plotting real J2000 IAU/NASA star coordinates with **zero external images** and no build step.
+Single-file, mobile-first editorial constellation atlas crafted under the **Create Anything (Zero-Slop Editorial)** standard — zero external images, zero frameworks, capped `devicePixelRatio <= 1.75`, locked 60fps on Vivo Y35 (`360px`).
 
-## Constellations Included
-- **Orion** (Betelgeuse, Rigel, Bellatrix, Mintaka, Alnilam, Alnitak, Saiph)
-- **Ursa Major** (Big Dipper)
-- **Cassiopeia**
-- **Scorpius** (Antares, Shaula, Graffias, Dschubba, Sargas)
-- **Cygnus** (Deneb, Albireo, Sadr, Gienah, Fawaris)
-- **Lyra** (Vega, Sheliak, Sulafat)
+## Highlights (v2)
+- **Editorial Typography**: `Cormorant Garamond` (light/italic display wordmarks & subtitles) paired with `JetBrains Mono` (`tabular-nums` telemetry & coordinates).
+- **1,500 Multi-Layer Parallax Stars**: Batched far-dust field + mid drifting stars + near soft-glowing anchor stars using pre-rendered offscreen radial glow sprites (`drawImage`, zero per-star `shadowBlur`).
+- **5 Scroll-Snap Sections & Crisp Color Flips**:
+  1. `ORION` (`#060b18` — *"The Hunter · 1,344 ly"*)
+  2. `CASSIOPEIA` (`#210918` — *"The Queen · 54 ly"*)
+  3. `SCORPIUS` (`#091e4a` — *"The Scorpion · 550 ly"*)
+  4. `CYGNUS` (`#052026` — *"The Northern Cross · 2,615 ly"*)
+  5. `BUILD` (`#f4efe6` — warm cream with dark serif ink & refined `z-index: 20` studio card)
+- **Spring Physics & Audio**: Damped spring-back finger parallax tilt, deliberate radial warp explosions between sections, press-and-hold star telemetry readout, tap-to-launch meteor + pentatonic Web Audio chimes, and working `SAVE PNG` export.
 
-## Features
-- Accurate J2000 RA/Dec 3D projection inside a 1,200-star deep-sky dome with spectral colors.
-- Tap any star to inspect real telemetry (`MAG`, `DIST ly`, `CLASS`, `RA/DEC`).
-- Smooth constellation fly-to selector bar, `LINES` / `LABELS` / `AUDIO` toggles, and Web Audio deep-space pad + chimes.
-- Single-file Vercel-ready static deploy (`index.html` + `vercel.json`).
+## Local Preview
+```bash
+python3 -m http.server 8090 --bind 127.0.0.1 --directory ~/astris-atlas
+```

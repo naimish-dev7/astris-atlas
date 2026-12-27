@@ -4,307 +4,595 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
   <meta name="theme-color" content="#060b18" />
-  <title>ASTRIS — Zero-Image NASA Constellation Atlas</title>
+  <title>ASTRIS — Celestial Atlas</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,700;1,500&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,300;0,400;0,600;1,300;1,400&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
   <style>
     :root {
       --bg: #060b18;
-      --ink: #f4f1ea;
-      --muted: rgba(244, 241, 234, 0.65);
-      --glass: rgba(255, 255, 255, 0.08);
-      --border: rgba(255, 255, 255, 0.18);
+      --ink: #f4efe6;
+      --muted: rgba(244, 239, 230, 0.58);
+      --hairline: rgba(244, 239, 230, 0.16);
+      --glass: rgba(244, 239, 230, 0.05);
       --serif: "Cormorant Garamond", Georgia, "Times New Roman", serif;
       --mono: "JetBrains Mono", ui-monospace, "SF Mono", Menlo, monospace;
     }
-    * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
-    html { scroll-behavior: smooth; }
+
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    * { -webkit-tap-highlight-color: transparent; }
+
+    html {
+      scroll-snap-type: y mandatory;
+      overscroll-behavior-y: none;
+      background: var(--bg);
+    }
+
     body {
       background: var(--bg);
       color: var(--ink);
       font-family: var(--mono);
+      font-variant-numeric: tabular-nums;
       overflow-x: hidden;
-      transition: color 0.3s ease;
-    }
-    body.is-cream {
-      --ink: #1a1714;
-      --muted: rgba(26, 23, 20, 0.62);
-      --glass: rgba(26, 23, 20, 0.06);
-      --border: rgba(26, 23, 20, 0.16);
+      -webkit-font-smoothing: antialiased;
+      text-rendering: geometricPrecision;
+      transition: color 0.35s ease;
     }
 
-    /* Fixed starfield canvas strictly behind BUILD card & controls */
+    body.is-cream {
+      --ink: #171411;
+      --muted: rgba(23, 20, 17, 0.6);
+      --hairline: rgba(23, 20, 17, 0.16);
+      --glass: rgba(23, 20, 17, 0.045);
+    }
+
+    /* STRICT layering: canvas fixed at z-index: 0, pointer-events: none */
     #sky {
-      position: fixed; inset: 0;
-      width: 100%; height: 100%;
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
       z-index: 0;
       display: block;
       pointer-events: none;
     }
 
-    /* Top bar HUD */
+    /* Restrained editorial hairline frame */
+    .frame {
+      position: fixed;
+      inset: max(10px, env(safe-area-inset-top)) 10px max(10px, env(safe-area-inset-bottom)) 10px;
+      border: 1px solid var(--hairline);
+      pointer-events: none;
+      z-index: 12;
+      transition: border-color 0.35s ease;
+    }
+
+    /* Top telemetry HUD */
     .hud {
-      position: fixed; top: max(14px, env(safe-area-inset-top)); left: 16px; right: 16px;
+      position: fixed;
+      top: calc(max(10px, env(safe-area-inset-top)) + 12px);
+      left: 22px;
+      right: 22px;
       z-index: 20;
-      display: flex; align-items: center; justify-content: space-between; gap: 8px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
       pointer-events: none;
     }
-    .brand {
-      font-family: var(--serif); font-size: clamp(20px, 5vw, 25px); font-weight: 700;
-      letter-spacing: 0.16em; color: var(--ink);
+
+    .brand-group {
+      display: flex;
+      align-items: baseline;
+      gap: 10px;
     }
+
+    .brand {
+      font-family: var(--serif);
+      font-size: clamp(20px, 5vw, 24px);
+      font-weight: 400;
+      letter-spacing: 0.28em;
+      line-height: 1;
+      color: var(--ink);
+    }
+
+    .plate-idx {
+      font-family: var(--mono);
+      font-size: 9.5px;
+      font-weight: 400;
+      letter-spacing: 0.14em;
+      color: var(--muted);
+    }
+
     .audio-btn {
       pointer-events: auto;
-      padding: 6px 12px; border-radius: 999px;
-      background: var(--glass); border: 1px solid var(--border);
-      backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
-      color: var(--ink); font-family: var(--mono); font-size: 10px; font-weight: 600;
-      letter-spacing: 0.06em; cursor: pointer;
+      padding: 6px 12px;
+      border-radius: 999px;
+      border: 1px solid var(--hairline);
+      background: var(--glass);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      color: var(--ink);
+      font-family: var(--mono);
+      font-size: 9.5px;
+      font-weight: 500;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      cursor: pointer;
+      transition: background 0.2s ease, border-color 0.2s ease;
     }
+    .audio-btn:active { transform: scale(0.96); }
 
-    /* Anchor star readout shown on press-and-hold */
-    .readout-pill {
-      position: fixed; left: 50%; top: calc(max(14px, env(safe-area-inset-top)) + 44px);
+    /* Anchor star telemetry bar (shown on press-and-hold) */
+    .star-readout {
+      position: fixed;
+      left: 50%;
+      top: calc(max(10px, env(safe-area-inset-top)) + 52px);
       transform: translateX(-50%) translateY(-6px);
-      z-index: 22; pointer-events: none;
-      padding: 7px 14px; border-radius: 999px;
-      background: rgba(6, 11, 24, 0.84);
-      border: 1px solid rgba(125, 211, 252, 0.35);
-      backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
-      font-family: var(--mono); font-size: 10.5px; color: #f1f5f9;
-      white-space: nowrap; max-width: calc(100vw - 24px); overflow: hidden; text-overflow: ellipsis;
-      opacity: 0; transition: opacity 0.2s, transform 0.2s;
+      z-index: 20;
+      pointer-events: none;
+      max-width: calc(100vw - 44px);
+      padding: 7px 14px;
+      border-radius: 999px;
+      border: 1px solid rgba(244, 239, 230, 0.26);
+      background: rgba(6, 11, 24, 0.86);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      color: #f4efe6;
+      font-family: var(--mono);
+      font-size: 9.5px;
+      letter-spacing: 0.08em;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      opacity: 0;
+      transition: opacity 0.22s ease, transform 0.22s ease;
     }
-    .readout-pill.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+    .star-readout.show {
+      opacity: 1;
+      transform: translateX(-50%) translateY(0);
+    }
 
-    /* Minimal bottom hint */
+    /* Section progress indicator */
+    .rail {
+      position: fixed;
+      right: 20px;
+      top: 50%;
+      transform: translateY(-50%);
+      z-index: 20;
+      display: flex;
+      flex-direction: column;
+      gap: 11px;
+    }
+
+    .rail-dot {
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      border: 1px solid var(--muted);
+      background: transparent;
+      padding: 0;
+      cursor: pointer;
+      transition: transform 0.25s ease, background 0.25s ease, border-color 0.25s ease;
+    }
+    .rail-dot.active {
+      background: var(--ink);
+      border-color: var(--ink);
+      transform: scale(1.5);
+    }
+
+    /* Minimal monospace bottom hint */
     .hint {
-      position: fixed; left: 50%; bottom: max(14px, env(safe-area-inset-bottom));
-      transform: translateX(-50%); z-index: 15; pointer-events: none;
-      font-family: var(--mono); font-size: 9.5px; letter-spacing: 0.1em;
-      color: var(--muted); white-space: nowrap;
-      padding: 5px 12px; border-radius: 999px;
-      background: var(--glass); border: 1px solid var(--border);
-      backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
+      position: fixed;
+      left: 50%;
+      bottom: calc(max(10px, env(safe-area-inset-bottom)) + 12px);
+      transform: translateX(-50%);
+      z-index: 20;
+      pointer-events: none;
+      font-family: var(--mono);
+      font-size: 8.5px;
+      letter-spacing: 0.14em;
+      color: var(--muted);
+      white-space: nowrap;
+      text-transform: uppercase;
+      transition: opacity 0.25s ease;
     }
+    body.is-cream .hint { opacity: 0.48; }
 
-    /* Section dots */
-    .dots {
-      position: fixed; right: 12px; top: 50%; transform: translateY(-50%);
-      z-index: 20; display: flex; flex-direction: column; gap: 10px;
-    }
-    .dot-nav {
-      width: 8px; height: 8px; border-radius: 50%; border: 1px solid var(--border);
-      background: transparent; cursor: pointer; transition: transform 0.2s, background 0.2s;
-    }
-    .dot-nav.active { background: var(--ink); transform: scale(1.35); }
-
-    /* 5 full-screen scroll sections */
+    /* 5 full-screen inertia scroll-snap sections */
     main { position: relative; }
+
     .panel {
       position: relative;
-      height: 100svh; min-height: 580px;
-      display: flex; flex-direction: column; align-items: center; justify-content: center;
-      padding: 64px 16px 56px;
+      height: 100svh;
+      min-height: 560px;
+      scroll-snap-align: start;
+      scroll-snap-stop: always;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 72px 24px 64px;
       overflow: hidden;
     }
-    .bg-word {
-      position: absolute; inset: 0; z-index: -1;
-      display: grid; place-items: center;
-      font-family: var(--serif); font-weight: 700;
-      font-size: clamp(54px, 21vw, 240px);
-      letter-spacing: -0.03em; line-height: 0.9;
-      pointer-events: none; user-select: none; text-align: center;
-    }
-    .w-orion { color: rgba(44, 78, 134, 0.22); }
-    .w-cas   { color: rgba(152, 52, 108, 0.22); }
-    .w-sco   { color: rgba(64, 120, 216, 0.22); }
-    .w-cyg   { color: rgba(44, 148, 162, 0.22); }
-    .w-build { color: rgba(208, 196, 178, 0.62); }
 
-    .sec-cap {
-      position: absolute; top: clamp(72px, 12vh, 104px); left: 50%; transform: translateX(-50%);
-      z-index: 5; text-align: center; pointer-events: none;
-      width: calc(100% - 36px);
+    /* Massive faded serif wordmarks behind the 3D star layer */
+    .wordmark {
+      position: absolute;
+      inset: 0;
+      z-index: -1;
+      display: grid;
+      place-items: center;
+      font-family: var(--serif);
+      font-weight: 300;
+      font-size: clamp(50px, 20vw, 230px);
+      letter-spacing: -0.02em;
+      line-height: 0.9;
+      text-align: center;
+      user-select: none;
+      pointer-events: none;
     }
-    .sec-idx {
-      font-family: var(--mono); font-size: 9.5px; letter-spacing: 0.16em;
-      color: var(--muted); text-transform: uppercase;
+    .wm-orion { color: rgba(66, 99, 158, 0.2); }
+    .wm-cas   { color: rgba(156, 62, 114, 0.2); }
+    .wm-sco   { color: rgba(74, 128, 224, 0.2); }
+    .wm-cyg   { color: rgba(54, 158, 170, 0.2); }
+    .wm-build { color: rgba(196, 184, 165, 0.56); }
+
+    /* Editorial caption block */
+    .caption {
+      position: absolute;
+      top: clamp(78px, 13.5vh, 116px);
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 6;
+      width: calc(100% - 48px);
+      max-width: 440px;
+      text-align: center;
+      pointer-events: none;
     }
-    .sec-sub {
-      margin-top: 4px; font-family: var(--serif); font-style: italic;
-      font-size: clamp(19px, 4.8vw, 26px); color: var(--ink);
+    .kicker {
+      font-family: var(--mono);
+      font-size: 9px;
+      font-weight: 500;
+      letter-spacing: 0.2em;
+      text-transform: uppercase;
+      color: var(--muted);
+    }
+    .subtitle {
+      margin-top: 6px;
+      font-family: var(--serif);
+      font-style: italic;
+      font-weight: 300;
+      font-size: clamp(20px, 5.2vw, 28px);
+      letter-spacing: 0.01em;
+      line-height: 1.15;
+      color: var(--ink);
     }
 
-    /* Section 5 BUILD card strictly above canvas */
+    /* Section-bottom subtle coordinate footer */
+    .plate-meta {
+      position: absolute;
+      bottom: calc(max(10px, env(safe-area-inset-bottom)) + 36px);
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 6;
+      pointer-events: none;
+      font-family: var(--mono);
+      font-size: 8.5px;
+      letter-spacing: 0.14em;
+      color: var(--muted);
+      white-space: nowrap;
+      text-transform: uppercase;
+    }
+
+    /* Section 5: BUILD warm cream with refined z-index: 20 card */
     .panel-build {
       justify-content: flex-end;
-      padding-bottom: max(56px, env(safe-area-inset-bottom) + 46px);
+      padding: 68px 20px calc(max(10px, env(safe-area-inset-bottom)) + 38px);
     }
+
     .build-card {
-      position: relative; z-index: 20;
-      width: min(420px, 100%);
-      background: rgba(244, 239, 230, 0.92);
-      border: 1px solid rgba(26, 23, 20, 0.16);
-      border-radius: 20px;
-      padding: 14px;
-      backdrop-filter: blur(18px);
-      -webkit-backdrop-filter: blur(18px);
-      box-shadow: 0 18px 44px rgba(26, 23, 20, 0.14);
-      color: #1a1714;
+      position: relative;
+      z-index: 20;
+      width: min(392px, 100%);
+      padding: 18px;
+      border-radius: 18px;
+      background: rgba(244, 239, 230, 0.94);
+      border: 1px solid rgba(23, 20, 17, 0.16);
+      backdrop-filter: blur(20px);
+      -webkit-backdrop-filter: blur(20px);
+      box-shadow: 0 22px 48px rgba(23, 20, 17, 0.12);
+      color: #171411;
       pointer-events: auto;
     }
-    .build-head {
-      display: flex; align-items: baseline; justify-content: space-between; gap: 8px;
-      margin-bottom: 10px; padding-bottom: 8px;
-      border-bottom: 1px solid rgba(26, 23, 20, 0.12);
-    }
-    .build-head h2 {
-      font-family: var(--serif); font-size: 22px; font-weight: 700; color: #1a1714;
-    }
-    .build-meta { font-family: var(--mono); font-size: 10px; color: rgba(26, 23, 20, 0.62); }
-    .ctrl-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
-    .ctrl {
-      display: flex; align-items: center; justify-content: space-between; gap: 6px;
-      padding: 8px 9px; border-radius: 12px;
-      background: rgba(26, 23, 20, 0.05); border: 1px solid rgba(26, 23, 20, 0.1);
-    }
-    .ctrl-lbl { display: block; font-size: 9px; letter-spacing: 0.06em; color: rgba(26, 23, 20, 0.6); text-transform: uppercase; }
-    .ctrl-val { display: block; font-size: 13px; font-weight: 600; color: #1a1714; }
-    .steps { display: flex; gap: 4px; }
-    .step {
-      width: 26px; height: 26px; border-radius: 8px;
-      border: 1px solid rgba(26, 23, 20, 0.18);
-      background: #fffdf9; color: #1a1714;
-      font-family: var(--mono); font-size: 14px; font-weight: 600;
-      display: grid; place-items: center; cursor: pointer;
-    }
-    .step:active { background: #1a1714; color: #f4efe6; }
 
-    .build-row {
-      display: flex; align-items: center; justify-content: space-between; gap: 8px;
-      margin-top: 10px; flex-wrap: wrap;
+    .build-head {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 10px;
+      padding-bottom: 12px;
+      margin-bottom: 14px;
+      border-bottom: 1px solid rgba(23, 20, 17, 0.12);
     }
-    .swatches { display: flex; gap: 8px; align-items: center; }
+
+    .build-title {
+      font-family: var(--serif);
+      font-size: 26px;
+      font-weight: 400;
+      letter-spacing: -0.01em;
+      line-height: 1;
+      color: #171411;
+    }
+
+    .build-readout {
+      font-family: var(--mono);
+      font-size: 9px;
+      letter-spacing: 0.08em;
+      color: rgba(23, 20, 17, 0.58);
+      text-transform: uppercase;
+      white-space: nowrap;
+    }
+
+    .stepper-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 10px;
+    }
+
+    .ctrl {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      padding: 10px 10px 10px 12px;
+      border-radius: 12px;
+      border: 1px solid rgba(23, 20, 17, 0.12);
+      background: rgba(23, 20, 17, 0.03);
+    }
+
+    .ctrl-k {
+      display: block;
+      font-family: var(--mono);
+      font-size: 8px;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      color: rgba(23, 20, 17, 0.56);
+    }
+
+    .ctrl-v {
+      display: block;
+      margin-top: 2px;
+      font-family: var(--mono);
+      font-size: 13px;
+      font-weight: 500;
+      color: #171411;
+    }
+
+    .step-btns {
+      display: flex;
+      gap: 4px;
+      flex: none;
+    }
+
+    .step {
+      width: 28px;
+      height: 28px;
+      border-radius: 8px;
+      border: 1px solid rgba(23, 20, 17, 0.2);
+      background: #fdfaf5;
+      color: #171411;
+      font-family: var(--mono);
+      font-size: 14px;
+      line-height: 1;
+      display: grid;
+      place-items: center;
+      cursor: pointer;
+      transition: background 0.15s ease, color 0.15s ease, transform 0.12s ease;
+    }
+    .step:active {
+      background: #171411;
+      color: #f4efe6;
+      transform: scale(0.94);
+    }
+
+    .build-swatches {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin-top: 14px;
+      padding-top: 12px;
+      border-top: 1px solid rgba(23, 20, 17, 0.1);
+    }
+
+    .swatch-label {
+      font-family: var(--mono);
+      font-size: 8.5px;
+      letter-spacing: 0.12em;
+      color: rgba(23, 20, 17, 0.56);
+      text-transform: uppercase;
+    }
+
+    .swatches {
+      display: flex;
+      gap: 9px;
+      align-items: center;
+    }
+
     .swatch {
-      width: 25px; height: 25px; border-radius: 50%;
-      border: 2px solid transparent; cursor: pointer;
-      box-shadow: 0 2px 6px rgba(0, 0, 0, 0.18);
-      transition: transform 0.2s, border-color 0.2s;
+      width: 26px;
+      height: 26px;
+      border-radius: 50%;
+      border: 1px solid rgba(23, 20, 17, 0.15);
+      box-shadow: inset 0 0 0 2px #f4efe6;
+      cursor: pointer;
+      transition: transform 0.2s ease, box-shadow 0.2s ease;
     }
-    .swatch.active { transform: scale(1.16); border-color: #1a1714; }
-    .actions { display: flex; gap: 6px; margin-left: auto; }
-    .btn {
-      padding: 7px 11px; border-radius: 999px;
-      border: 1px solid rgba(26, 23, 20, 0.2);
-      background: #fffdf9; color: #1a1714;
-      font-family: var(--mono); font-size: 10px; font-weight: 600;
-      letter-spacing: 0.04em; cursor: pointer; white-space: nowrap;
+    .swatch.active {
+      transform: scale(1.14);
+      box-shadow: inset 0 0 0 2px #f4efe6, 0 0 0 1.5px #171411;
     }
-    .btn.on, .btn.dark { background: #1a1714; color: #f4efe6; border-color: #1a1714; }
+
+    .build-actions {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+      margin-top: 14px;
+    }
+
+    .action-btn {
+      height: 38px;
+      border-radius: 999px;
+      border: 1px solid rgba(23, 20, 17, 0.2);
+      background: #fdfaf5;
+      color: #171411;
+      font-family: var(--mono);
+      font-size: 9.5px;
+      font-weight: 500;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      cursor: pointer;
+      transition: background 0.18s ease, color 0.18s ease, transform 0.12s ease;
+    }
+    .action-btn:active { transform: scale(0.97); }
+    .action-btn.primary,
+    .action-btn.on {
+      background: #171411;
+      border-color: #171411;
+      color: #f4efe6;
+    }
+
+    /* Extra breathing room on compact 360px portrait screens */
+    @media (max-width: 390px) {
+      .frame { inset: max(8px, env(safe-area-inset-top)) 8px max(8px, env(safe-area-inset-bottom)) 8px; }
+      .hud { left: 18px; right: 18px; }
+      .rail { right: 16px; }
+      .panel-build { padding: 60px 16px calc(max(8px, env(safe-area-inset-bottom)) + 36px); }
+      .build-card { padding: 15px; }
+      .stepper-grid { gap: 8px; }
+      .ctrl { padding: 8px 8px 8px 10px; }
+      .step { width: 26px; height: 26px; }
+      .build-title { font-size: 23px; }
+      .hint { font-size: 7.8px; letter-spacing: 0.1em; }
+    }
   </style>
 </head>
 <body>
-  <canvas id="sky"></canvas>
+  <canvas id="sky" aria-hidden="true"></canvas>
+  <div class="frame" aria-hidden="true"></div>
 
   <header class="hud">
-    <span class="brand">ASTRIS</span>
+    <div class="brand-group">
+      <span class="brand">ASTRIS</span>
+      <span class="plate-idx" id="plateIdx">01 / 05</span>
+    </div>
     <button class="audio-btn" id="audioBtn" type="button">AUDIO: OFF</button>
   </header>
 
-  <div class="readout-pill" id="anchorReadout">Betelgeuse · M1-2 · 548 ly</div>
+  <div class="star-readout" id="starReadout" aria-live="polite">BETELGEUSE · M1-2 · 548 LY</div>
 
-  <nav class="dots" aria-label="Constellations">
-    <button class="dot-nav active" data-sec="0" aria-label="Orion"></button>
-    <button class="dot-nav" data-sec="1" aria-label="Cassiopeia"></button>
-    <button class="dot-nav" data-sec="2" aria-label="Scorpius"></button>
-    <button class="dot-nav" data-sec="3" aria-label="Cygnus"></button>
-    <button class="dot-nav" data-sec="4" aria-label="Build"></button>
+  <nav class="rail" aria-label="Constellation plates">
+    <button class="rail-dot active" data-sec="0" aria-label="Orion"></button>
+    <button class="rail-dot" data-sec="1" aria-label="Cassiopeia"></button>
+    <button class="rail-dot" data-sec="2" aria-label="Scorpius"></button>
+    <button class="rail-dot" data-sec="3" aria-label="Cygnus"></button>
+    <button class="rail-dot" data-sec="4" aria-label="Build"></button>
   </nav>
 
   <main>
     <section class="panel" id="s0">
-      <div class="bg-word w-orion">ORION</div>
-      <div class="sec-cap">
-        <p class="sec-idx">01 · J2000 Atlas</p>
-        <p class="sec-sub">The Hunter · 1,344 ly</p>
+      <div class="wordmark wm-orion">ORION</div>
+      <div class="caption">
+        <p class="kicker">Plate I · Winter Meridian</p>
+        <p class="subtitle">The Hunter · 1,344 ly</p>
       </div>
+      <p class="plate-meta">RA 05h 35m · DEC +00°</p>
     </section>
 
     <section class="panel" id="s1">
-      <div class="bg-word w-cas">CASSIOPEIA</div>
-      <div class="sec-cap">
-        <p class="sec-idx">02 · Circumpolar W</p>
-        <p class="sec-sub">The Queen · 54 ly</p>
+      <div class="wordmark wm-cas">CASSIOPEIA</div>
+      <div class="caption">
+        <p class="kicker">Plate II · Circumpolar W</p>
+        <p class="subtitle">The Queen · 54 ly</p>
       </div>
+      <p class="plate-meta">RA 01h 00m · DEC +60°</p>
     </section>
 
     <section class="panel" id="s2">
-      <div class="bg-word w-sco">SCORPIUS</div>
-      <div class="sec-cap">
-        <p class="sec-idx">03 · Galactic Core</p>
-        <p class="sec-sub">The Scorpion · 550 ly</p>
+      <div class="wordmark wm-sco">SCORPIUS</div>
+      <div class="caption">
+        <p class="kicker">Plate III · Galactic Core</p>
+        <p class="subtitle">The Scorpion · 550 ly</p>
       </div>
+      <p class="plate-meta">RA 16h 53m · DEC −30°</p>
     </section>
 
     <section class="panel" id="s3">
-      <div class="bg-word w-cyg">CYGNUS</div>
-      <div class="sec-cap">
-        <p class="sec-idx">04 · Milky Way Plane</p>
-        <p class="sec-sub">The Northern Cross · 2,615 ly</p>
+      <div class="wordmark wm-cyg">CYGNUS</div>
+      <div class="caption">
+        <p class="kicker">Plate IV · Milky Way Plane</p>
+        <p class="subtitle">The Northern Cross · 2,615 ly</p>
       </div>
+      <p class="plate-meta">RA 20h 37m · DEC +42°</p>
     </section>
 
     <section class="panel panel-build" id="s4">
-      <div class="bg-word w-build">BUILD</div>
+      <div class="wordmark wm-build">BUILD</div>
       <div class="build-card" id="buildCard">
         <div class="build-head">
-          <h2>Atlas Studio</h2>
-          <span class="build-meta" id="buildMeta">600 stars · 1.0x glow</span>
+          <h2 class="build-title">Atlas Edition</h2>
+          <span class="build-readout" id="buildReadout">1,500 STARS · 1.0×</span>
         </div>
-        <div class="ctrl-grid">
+
+        <div class="stepper-grid">
           <div class="ctrl">
             <div>
-              <span class="ctrl-lbl">Star Density</span>
-              <span class="ctrl-val" id="valDensity">600</span>
+              <span class="ctrl-k">Star Density</span>
+              <span class="ctrl-v" id="valDensity">1,500</span>
             </div>
-            <div class="steps">
-              <button class="step" data-k="density" data-d="-100" type="button">−</button>
-              <button class="step" data-k="density" data-d="100" type="button">+</button>
+            <div class="step-btns">
+              <button class="step" data-k="density" data-d="-250" type="button" aria-label="Decrease star density">−</button>
+              <button class="step" data-k="density" data-d="250" type="button" aria-label="Increase star density">+</button>
             </div>
           </div>
+
           <div class="ctrl">
             <div>
-              <span class="ctrl-lbl">Line Glow</span>
-              <span class="ctrl-val" id="valGlow">1.0</span>
+              <span class="ctrl-k">Line Glow</span>
+              <span class="ctrl-v" id="valGlow">1.0×</span>
             </div>
-            <div class="steps">
-              <button class="step" data-k="glow" data-d="-0.2" type="button">−</button>
-              <button class="step" data-k="glow" data-d="0.2" type="button">+</button>
+            <div class="step-btns">
+              <button class="step" data-k="glow" data-d="-0.2" type="button" aria-label="Decrease line glow">−</button>
+              <button class="step" data-k="glow" data-d="0.2" type="button" aria-label="Increase line glow">+</button>
             </div>
           </div>
         </div>
-        <div class="build-row">
+
+        <div class="build-swatches">
+          <span class="swatch-label">Ink Palette</span>
           <div class="swatches" id="swatches">
-            <button class="swatch active" data-col="#182033" style="background:#182033" aria-label="Obsidian"></button>
-            <button class="swatch" data-col="#b91c3a" style="background:#b91c3a" aria-label="Antares"></button>
-            <button class="swatch" data-col="#0284c7" style="background:#0284c7" aria-label="Rigel"></button>
-            <button class="swatch" data-col="#0f766e" style="background:#0f766e" aria-label="Cygnus"></button>
+            <button class="swatch active" data-col="#171411" style="background:#171411" aria-label="Obsidian Ink"></button>
+            <button class="swatch" data-col="#8c1d2d" style="background:#8c1d2d" aria-label="Antares Crimson"></button>
+            <button class="swatch" data-col="#143b7a" style="background:#143b7a" aria-label="Rigel Cobalt"></button>
+            <button class="swatch" data-col="#114b50" style="background:#114b50" aria-label="Cygnus Cypress"></button>
           </div>
-          <div class="actions">
-            <button class="btn on" id="mythBtn" type="button">MYTH LINES</button>
-            <button class="btn dark" id="saveBtn" type="button">SAVE PNG</button>
-          </div>
+        </div>
+
+        <div class="build-actions">
+          <button class="action-btn on" id="mythBtn" type="button">Myth Lines: On</button>
+          <button class="action-btn primary" id="saveBtn" type="button">Save PNG</button>
         </div>
       </div>
     </section>
   </main>
 
-  <p class="hint">DRAG TO TILT · HOLD FOR STAR INFO · TAP FOR METEOR</p>
+  <p class="hint">Scroll · Hold for star info · Tap for meteor</p>
 
   <script>
     (() => {
+      'use strict';
+
       const BG_HEX = ['#060b18', '#210918', '#091e4a', '#052026', '#f4efe6'];
       const parseHex = (h) => {
         const n = parseInt(h.slice(1), 16);
@@ -312,158 +600,216 @@
       };
       const BG_RGB = BG_HEX.map(parseHex);
       const lerp = (a, b, t) => a + (b - a) * t;
+      const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
       const smooth = (t) => t * t * (3 - 2 * t);
 
-      // Accurate normalized constellation coordinates (centered around 0,0) + real spectral tints
-      const CONSTELLATIONS = [
+      // Real J2000-accurate normalized constellation geometry & spectral tints
+      const CATALOG = [
         {
           name: 'ORION',
-          anchor: 'Betelgeuse · M1-2 · 548 ly',
+          subtitle: 'The Hunter · 1,344 ly',
+          anchor: 'BETELGEUSE · M1-2 · 548 LY  ·  RIGEL · B8IA · 863 LY',
           stars: [
-            { n: 'Betelgeuse', x: -0.44, y: -0.52, r: 6.2, c: '#ff8c5a', sp: 'M1-2', ly: '548 ly' },
-            { n: 'Bellatrix',  x:  0.34, y: -0.44, r: 4.4, c: '#b9dcff', sp: 'B2III', ly: '250 ly' },
-            { n: 'Mintaka',    x:  0.14, y:  0.02, r: 3.8, c: '#a8d1ff', sp: 'O9.5', ly: '1,200 ly' },
-            { n: 'Alnilam',    x: -0.02, y:  0.08, r: 4.4, c: '#b8dcff', sp: 'B0Ia', ly: '2,000 ly' },
-            { n: 'Alnitak',    x: -0.18, y:  0.14, r: 4.1, c: '#9ecbff', sp: 'O9.7', ly: '1,260 ly' },
-            { n: 'Saiph',      x: -0.34, y:  0.62, r: 4.0, c: '#b9ddff', sp: 'B0.5', ly: '650 ly' },
-            { n: 'Rigel',      x:  0.42, y:  0.54, r: 6.0, c: '#c9e6ff', sp: 'B8Ia', ly: '863 ly' },
+            { n: 'Betelgeuse', x: -0.44, y: -0.52, r: 5.8, c: '#ff8d5c' },
+            { n: 'Bellatrix',  x:  0.34, y: -0.44, r: 4.1, c: '#b8dcff' },
+            { n: 'Mintaka',    x:  0.14, y:  0.02, r: 3.6, c: '#a6d0ff' },
+            { n: 'Alnilam',    x: -0.02, y:  0.08, r: 4.3, c: '#b5daff' },
+            { n: 'Alnitak',    x: -0.18, y:  0.14, r: 3.9, c: '#9ecbff' },
+            { n: 'Saiph',      x: -0.34, y:  0.62, r: 3.8, c: '#b9ddff' },
+            { n: 'Rigel',      x:  0.42, y:  0.54, r: 5.7, c: '#c9e6ff' },
           ],
           edges: [[0,1],[0,4],[1,2],[2,3],[3,4],[2,6],[4,5],[5,6]],
-          myth: [[0,-0.44,-0.52],[-0.58,-0.22],[-0.62,0.18]],
         },
         {
           name: 'CASSIOPEIA',
-          anchor: 'Schedar · K0III · 228 ly',
+          subtitle: 'The Queen · 54 ly',
+          anchor: 'SCHEDAR · K0III · 228 LY  ·  CAPH · F2III · 55 LY',
           stars: [
-            { n: 'Caph',      x: -0.68, y:  0.18, r: 4.2, c: '#fff3db', sp: 'F2III', ly: '55 ly' },
-            { n: 'Schedar',   x: -0.34, y: -0.22, r: 4.8, c: '#ffc98b', sp: 'K0III', ly: '228 ly' },
-            { n: 'Gamma Cas', x:  0.02, y:  0.16, r: 4.3, c: '#b5d8ff', sp: 'B0.5',  ly: '550 ly' },
-            { n: 'Ruchbah',   x:  0.34, y: -0.28, r: 4.0, c: '#eff5ff', sp: 'A5III', ly: '99 ly' },
-            { n: 'Segin',     x:  0.68, y:  0.12, r: 3.6, c: '#b8dcff', sp: 'B3III', ly: '440 ly' },
+            { n: 'Caph',      x: -0.68, y:  0.18, r: 4.0, c: '#fff2d8' },
+            { n: 'Schedar',   x: -0.34, y: -0.22, r: 4.7, c: '#ffcb8e' },
+            { n: 'Gamma Cas', x:  0.02, y:  0.16, r: 4.1, c: '#b5d8ff' },
+            { n: 'Ruchbah',   x:  0.34, y: -0.28, r: 3.9, c: '#eef4ff' },
+            { n: 'Segin',     x:  0.68, y:  0.12, r: 3.5, c: '#b8dcff' },
           ],
           edges: [[0,1],[1,2],[2,3],[3,4]],
-          myth: [],
         },
         {
           name: 'SCORPIUS',
-          anchor: 'Antares · M1.5 · 550 ly',
+          subtitle: 'The Scorpion · 550 ly',
+          anchor: 'ANTARES · M1.5 · 550 LY  ·  SHAULA · B2IV · 570 LY',
           stars: [
-            { n: 'Graffias', x: -0.58, y: -0.56, r: 3.9, c: '#b6d9ff', sp: 'B1V',  ly: '404 ly' },
-            { n: 'Dschubba', x: -0.44, y: -0.36, r: 4.2, c: '#a8d1ff', sp: 'B0.3', ly: '440 ly' },
-            { n: 'Antares',  x: -0.14, y: -0.12, r: 6.0, c: '#ff6e4a', sp: 'M1.5', ly: '550 ly' },
-            { n: 'Larawag',  x:  0.04, y:  0.22, r: 4.0, c: '#ffcf98', sp: 'K1III',ly: '64 ly' },
-            { n: 'Sargas',   x:  0.18, y:  0.54, r: 4.5, c: '#fff0d0', sp: 'F0II', ly: '300 ly' },
-            { n: 'Shaula',   x:  0.54, y:  0.42, r: 4.8, c: '#b8dcff', sp: 'B2IV', ly: '570 ly' },
-            { n: 'Lesath',   x:  0.48, y:  0.26, r: 3.6, c: '#cfe7ff', sp: 'B2IV', ly: '580 ly' },
+            { n: 'Graffias', x: -0.58, y: -0.56, r: 3.8, c: '#b6d9ff' },
+            { n: 'Dschubba', x: -0.44, y: -0.36, r: 4.1, c: '#a8d1ff' },
+            { n: 'Antares',  x: -0.14, y: -0.12, r: 5.9, c: '#ff6b47' },
+            { n: 'Larawag',  x:  0.04, y:  0.22, r: 3.9, c: '#ffcf98' },
+            { n: 'Sargas',   x:  0.18, y:  0.54, r: 4.3, c: '#fff0d0' },
+            { n: 'Shaula',   x:  0.54, y:  0.42, r: 4.6, c: '#b8dcff' },
+            { n: 'Lesath',   x:  0.48, y:  0.26, r: 3.5, c: '#cfe7ff' },
           ],
           edges: [[0,1],[1,2],[2,3],[3,4],[4,5],[5,6]],
-          myth: [],
         },
         {
           name: 'CYGNUS',
-          anchor: 'Deneb · A2Ia · 2,615 ly',
+          subtitle: 'The Northern Cross · 2,615 ly',
+          anchor: 'DENEB · A2IA · 2,615 LY  ·  ALBIREO · K3II · 430 LY',
           stars: [
-            { n: 'Deneb',   x:  0.0,  y: -0.62, r: 5.8, c: '#e8f3ff', sp: 'A2Ia', ly: '2,615 ly' },
-            { n: 'Sadr',    x:  0.0,  y: -0.06, r: 4.7, c: '#fff1cf', sp: 'F8Ib', ly: '1,800 ly' },
-            { n: 'Albireo', x:  0.0,  y:  0.62, r: 4.0, c: '#ffcb88', sp: 'K3II', ly: '430 ly' },
-            { n: 'Gienah',  x: -0.62, y:  0.06, r: 4.2, c: '#ffd4a3', sp: 'K0III',ly: '73 ly' },
-            { n: 'Fawaris', x:  0.62, y: -0.14, r: 3.9, c: '#d4e9ff', sp: 'B9.5', ly: '165 ly' },
+            { n: 'Deneb',   x:  0.0,  y: -0.62, r: 5.6, c: '#e8f4ff' },
+            { n: 'Sadr',    x:  0.0,  y: -0.06, r: 4.5, c: '#fff1cf' },
+            { n: 'Albireo', x:  0.0,  y:  0.62, r: 3.9, c: '#ffcb88' },
+            { n: 'Gienah',  x: -0.62, y:  0.06, r: 4.0, c: '#ffd4a3' },
+            { n: 'Fawaris', x:  0.62, y: -0.14, r: 3.8, c: '#d4e9ff' },
           ],
           edges: [[0,1],[1,2],[3,1],[1,4]],
-          myth: [],
         },
       ];
 
+      // DOM refs
       const canvas = document.getElementById('sky');
-      const ctx = canvas.getContext('2d');
+      const ctx = canvas.getContext('2d', { alpha: false });
+      const plateIdx = document.getElementById('plateIdx');
       const audioBtn = document.getElementById('audioBtn');
-      const anchorReadout = document.getElementById('anchorReadout');
-      const dotBtns = [...document.querySelectorAll('.dot-nav')];
+      const starReadout = document.getElementById('starReadout');
+      const railDots = [...document.querySelectorAll('.rail-dot')];
       const panels = [...document.querySelectorAll('.panel')];
       const buildCard = document.getElementById('buildCard');
-      const buildMeta = document.getElementById('buildMeta');
+      const buildReadout = document.getElementById('buildReadout');
       const valDensity = document.getElementById('valDensity');
       const valGlow = document.getElementById('valGlow');
       const mythBtn = document.getElementById('mythBtn');
       const saveBtn = document.getElementById('saveBtn');
       const swatches = [...document.querySelectorAll('.swatch')];
 
-      const cfg = { density: 600, glow: 1.0, myth: true, color: '#182033' };
-      const syncBuild = () => {
-        valDensity.textContent = cfg.density;
-        valGlow.textContent = cfg.glow.toFixed(1);
-        buildMeta.textContent = `${cfg.density} stars · ${cfg.glow.toFixed(1)}x glow`;
+      const cfg = { density: 1500, glow: 1.0, myth: true, color: '#171411' };
+      const syncUI = () => {
+        valDensity.textContent = cfg.density.toLocaleString('en-US');
+        valGlow.textContent = `${cfg.glow.toFixed(1)}×`;
+        buildReadout.textContent = `${cfg.density.toLocaleString('en-US')} STARS · ${cfg.glow.toFixed(1)}×`;
+        mythBtn.textContent = cfg.myth ? 'Myth Lines: On' : 'Myth Lines: Off';
         mythBtn.classList.toggle('on', cfg.myth);
         swatches.forEach((s) => s.classList.toggle('active', s.dataset.col === cfg.color));
       };
-      syncBuild();
+      syncUI();
 
-      document.querySelectorAll('.step').forEach((b) => b.addEventListener('click', (e) => {
-        e.stopPropagation();
-        if (b.dataset.k === 'density') cfg.density = Math.max(200, Math.min(900, cfg.density + parseInt(b.dataset.d, 10)));
-        if (b.dataset.k === 'glow') cfg.glow = Math.max(0.4, Math.min(2.2, +(cfg.glow + parseFloat(b.dataset.d)).toFixed(1)));
-        syncBuild();
-        chime(4);
-      }));
-      swatches.forEach((s) => s.addEventListener('click', (e) => {
-        e.stopPropagation();
-        cfg.color = s.dataset.col;
-        syncBuild();
-        chime(5);
-      }));
-      mythBtn.addEventListener('click', (e) => {
-        e.stopPropagation();
-        cfg.myth = !cfg.myth;
-        syncBuild();
-        chime(2);
-      });
-      saveBtn.addEventListener('click', (e) => {
-        e.stopPropagation();
-        try {
-          const link = document.createElement('a');
-          link.download = 'astris-constellation.png';
-          link.href = canvas.toDataURL('image/png');
-          link.click();
-          saveBtn.textContent = 'SAVED!';
-          setTimeout(() => { saveBtn.textContent = 'SAVE PNG'; }, 1400);
-        } catch (_) {}
-      });
-      dotBtns.forEach((d) => d.addEventListener('click', (e) => {
-        e.stopPropagation();
-        panels[+d.dataset.sec]?.scrollIntoView({ behavior: 'smooth' });
-      }));
-
-      // Web Audio pentatonic chimes
+      // Web Audio API pentatonic chimes
       const SCALE = [261.63, 293.66, 329.63, 392.0, 440.0, 523.25, 587.33];
       let audioCtx = null, audioOn = false;
-      function chime(i = -1) {
+      function playChime(noteIdx = -1) {
         if (!audioOn) return;
         const AC = window.AudioContext || window.webkitAudioContext;
         if (!AC) return;
         if (!audioCtx) audioCtx = new AC();
         if (audioCtx.state === 'suspended') audioCtx.resume().catch(() => {});
-        const f = SCALE[i >= 0 ? i % SCALE.length : (Math.random() * SCALE.length) | 0];
+        const f = SCALE[noteIdx >= 0 ? noteIdx % SCALE.length : (Math.random() * SCALE.length) | 0];
         const now = audioCtx.currentTime;
-        const o = audioCtx.createOscillator(), g = audioCtx.createGain();
-        o.type = 'sine'; o.frequency.setValueAtTime(f, now);
+        const osc = audioCtx.createOscillator();
+        const over = audioCtx.createOscillator();
+        const g = audioCtx.createGain();
+        const og = audioCtx.createGain();
+        osc.type = 'sine'; osc.frequency.setValueAtTime(f, now);
+        over.type = 'triangle'; over.frequency.setValueAtTime(f * 2, now);
+        og.gain.setValueAtTime(0.14, now);
         g.gain.setValueAtTime(0.0001, now);
-        g.gain.linearRampToValueAtTime(0.09, now + 0.02);
-        g.gain.exponentialRampToValueAtTime(0.0001, now + 1.3);
-        o.connect(g).connect(audioCtx.destination);
-        o.start(now); o.stop(now + 1.35);
+        g.gain.linearRampToValueAtTime(0.085, now + 0.02);
+        g.gain.exponentialRampToValueAtTime(0.0001, now + 1.45);
+        osc.connect(g); over.connect(og).connect(g);
+        g.connect(audioCtx.destination);
+        osc.start(now); over.start(now);
+        osc.stop(now + 1.5); over.stop(now + 1.5);
       }
+
       audioBtn.addEventListener('click', (e) => {
         e.stopPropagation();
         audioOn = !audioOn;
         audioBtn.textContent = audioOn ? 'AUDIO: ON' : 'AUDIO: OFF';
-        if (audioOn) chime(3);
+        if (audioOn) playChime(3);
       });
 
-      // Resize with capped DPR <= 1.75
+      // BUILD card controls
+      document.querySelectorAll('.step').forEach((btn) => btn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        if (btn.dataset.k === 'density') cfg.density = clamp(cfg.density + parseInt(btn.dataset.d, 10), 500, 1800);
+        if (btn.dataset.k === 'glow') cfg.glow = clamp(+(cfg.glow + parseFloat(btn.dataset.d)).toFixed(1), 0.4, 2.0);
+        syncUI();
+        playChime(4);
+      }));
+      swatches.forEach((s) => s.addEventListener('click', (e) => {
+        e.stopPropagation();
+        cfg.color = s.dataset.col;
+        syncUI();
+        playChime(5);
+      }));
+      mythBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        cfg.myth = !cfg.myth;
+        syncUI();
+        playChime(2);
+      });
+      saveBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        try {
+          const a = document.createElement('a');
+          a.download = 'astris-v2-atlas.png';
+          a.href = canvas.toDataURL('image/png');
+          a.click();
+          saveBtn.textContent = 'Saved';
+          setTimeout(() => { saveBtn.textContent = 'Save PNG'; }, 1400);
+        } catch (_) {}
+      });
+      railDots.forEach((d) => d.addEventListener('click', (e) => {
+        e.stopPropagation();
+        panels[+d.dataset.sec]?.scrollIntoView({ behavior: 'smooth' });
+      }));
+
+      // Pre-rendered offscreen radial glow sprites (60fps Adreno-safe, zero shadowBlur per star!)
+      const spriteCache = new Map();
+      function getGlowSprite(hex) {
+        if (spriteCache.has(hex)) return spriteCache.get(hex);
+        const s = 64;
+        const off = document.createElement('canvas');
+        off.width = off.height = s;
+        const octx = off.getContext('2d');
+        const g = octx.createRadialGradient(s / 2, s / 2, 0, s / 2, s / 2, s / 2);
+        const [r, gr, b] = parseHex(hex);
+        g.addColorStop(0.0, 'rgba(255,255,255,1)');
+        g.addColorStop(0.18, `rgba(${r},${gr},${b},0.92)`);
+        g.addColorStop(0.42, `rgba(${r},${gr},${b},0.28)`);
+        g.addColorStop(1.0, `rgba(${r},${gr},${b},0)`);
+        octx.fillStyle = g;
+        octx.fillRect(0, 0, s, s);
+        spriteCache.set(hex, off);
+        return off;
+      }
+
+      // Pre-seed 1,800 multi-layer parallax stars (Far 60%, Mid 34%, Near Glow 6%)
+      const MAX_STARS = 1800;
+      const TINTS = ['#ffffff', '#cce6ff', '#ffe6c7', '#b6dcff'];
+      const farBuckets = [[], [], [], []];
+      const stars = [];
+      for (let i = 0; i < MAX_STARS; i++) {
+        const layer = i < 1080 ? 0 : (i < 1680 ? 1 : 2);
+        const tintIdx = i % 4;
+        const s = {
+          layer,
+          x: Math.random(),
+          y: Math.random(),
+          r: layer === 0 ? (0.45 + Math.random() * 0.6) : (layer === 1 ? (0.85 + Math.random() * 0.95) : (1.5 + Math.random() * 1.1)),
+          vx: (Math.random() - 0.5) * (layer === 0 ? 0.00004 : layer === 1 ? 0.0001 : 0.00018),
+          vy: (Math.random() - 0.5) * (layer === 0 ? 0.00003 : layer === 1 ? 0.00007 : 0.00012),
+          ph: Math.random() * Math.PI * 2,
+          tintIdx,
+          tint: TINTS[tintIdx],
+        };
+        stars.push(s);
+        if (layer === 0) farBuckets[tintIdx].push(s);
+      }
+      const meteors = [];
+
+      // Canvas sizing with capped DPR <= 1.75
       let W = 0, H = 0;
       const resize = () => {
         const dpr = Math.min(window.devicePixelRatio || 1, 1.75);
-        W = window.innerWidth; H = window.innerHeight;
+        W = window.innerWidth;
+        H = window.innerHeight;
         canvas.width = Math.round(W * dpr);
         canvas.height = Math.round(H * dpr);
         ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
@@ -471,174 +817,252 @@
       window.addEventListener('resize', resize);
       resize();
 
-      // 900 pre-seeded drifting background stars (display count controlled by cfg.density)
-      const MAX_STARS = 900;
-      const stars = Array.from({ length: MAX_STARS }, () => ({
-        x: Math.random(), y: Math.random(),
-        r: 0.6 + Math.random() * 1.6,
-        vx: (Math.random() - 0.5) * 0.00018,
-        vy: (Math.random() - 0.5) * 0.00012,
-        ph: Math.random() * Math.PI * 2,
-        tint: ['#ffffff', '#cce6ff', '#ffe6c7', '#b6dcff'][Math.floor(Math.random() * 4)],
-      }));
-      const meteors = [];
-
-      // Drag parallax-tilt + press-and-hold + tap shooting star
-      let holding = false, holdBright = 0, downAt = 0, dx = 0, dy = 0, tiltX = 0, tiltY = 0, targetTX = 0, targetTY = 0;
-      const ignore = (el) => buildCard.contains(el) || el.closest('.audio-btn, .dots');
+      // Damped harmonic spring physics for touch parallax tilt (returns smoothly to center on release!)
+      let holding = false, downAt = 0, lx = 0, ly = 0;
+      let targetTX = 0, targetTY = 0, tiltX = 0, tiltY = 0, velTX = 0, velTY = 0;
+      let holdGlow = 0;
+      const ignore = (el) => buildCard.contains(el) || el.closest('.audio-btn, .rail');
 
       window.addEventListener('pointerdown', (e) => {
         if (ignore(e.target)) return;
-        holding = true; downAt = performance.now(); dx = e.clientX; dy = e.clientY;
+        holding = true;
+        downAt = performance.now();
+        lx = e.clientX;
+        ly = e.clientY;
       }, { passive: true });
       window.addEventListener('pointermove', (e) => {
         if (!holding) return;
-        targetTX = Math.max(-42, Math.min(42, targetTX + (e.clientX - dx) * 0.25));
-        targetTY = Math.max(-32, Math.min(32, targetTY + (e.clientY - dy) * 0.25));
-        dx = e.clientX; dy = e.clientY;
+        targetTX = clamp(targetTX + (e.clientX - lx) * 0.34, -46, 46);
+        targetTY = clamp(targetTY + (e.clientY - ly) * 0.34, -36, 36);
+        lx = e.clientX;
+        ly = e.clientY;
       }, { passive: true });
-      window.addEventListener('pointerup', (e) => {
-        if (holding && performance.now() - downAt < 230) {
-          meteors.push({ x: e.clientX || W * 0.25, y: e.clientY || H * 0.2, vx: 9.5, vy: 5.2, life: 1 });
-          chime();
+      const release = (e) => {
+        if (holding && e && performance.now() - downAt < 230) {
+          meteors.push({ x: e.clientX || W * 0.25, y: e.clientY || H * 0.22, vx: 11, vy: 5.8, life: 1 });
+          playChime();
         }
         holding = false;
-      });
-      window.addEventListener('pointercancel', () => { holding = false; });
+        targetTX = 0;
+        targetTY = 0;
+      };
+      window.addEventListener('pointerup', release);
+      window.addEventListener('pointercancel', () => release(null));
 
-      function getScroll() {
+      // Scroll-linked color crossfades + warp explosion envelope
+      let lastPlate = -1;
+      function getScrollState() {
         const h = Math.max(1, window.innerHeight);
         const maxS = Math.max(1, document.documentElement.scrollHeight - h);
-        const p = window.scrollY >= maxS - 20 ? 4 : Math.max(0, Math.min(4, window.scrollY / h));
+        const p = window.scrollY >= maxS - 20 ? 4 : clamp(window.scrollY / h, 0, 4);
         const idx = Math.min(3, Math.floor(p));
         const frac = p - idx;
-        const eased = idx === 3 ? smooth(Math.min(1, frac * 1.4)) : smooth(frac);
-        const warp = p >= 3.74 ? 0 : Math.pow(Math.sin(frac * Math.PI), 1.4);
+        const eased = idx === 3 ? smooth(clamp(frac * 1.45, 0, 1)) : smooth(frac);
+        const warp = p >= 3.74 ? 0 : Math.pow(Math.sin(frac * Math.PI), 1.55);
+
         let bgCss = '#f4efe6';
         if (p < 3.74) {
           const A = BG_RGB[idx], B = BG_RGB[idx + 1];
           bgCss = `rgb(${Math.round(lerp(A[0], B[0], eased))},${Math.round(lerp(A[1], B[1], eased))},${Math.round(lerp(A[2], B[2], eased))})`;
         }
         document.documentElement.style.setProperty('--bg', bgCss);
-        document.body.classList.toggle('is-cream', p > 3.38);
+        document.body.classList.toggle('is-cream', p > 3.36);
+
         const active = Math.round(p);
-        dotBtns.forEach((d, i) => d.classList.toggle('active', i === active));
-        return { p, idx, frac, active, warp, bgCss };
+        if (active !== lastPlate) {
+          lastPlate = active;
+          plateIdx.textContent = `0${active + 1} / 05`;
+          railDots.forEach((d, i) => d.classList.toggle('active', i === active));
+        }
+        return { p, active, warp, bgCss };
       }
 
+      let lastT = performance.now();
       let t = 0;
-      function frame() {
-        t += 0.016;
-        const ss = getScroll();
-        tiltX += (targetTX - tiltX) * 0.08;
-        tiltY += (targetTY - tiltY) * 0.08;
-        holdBright += ((holding ? 1 : 0) - holdBright) * 0.12;
 
-        // Paint crisp background onto canvas (so SAVE PNG includes it!)
+      function frame(now) {
+        const dt = Math.min((now - lastT) / 1000, 0.05);
+        lastT = now;
+        t += dt;
+
+        const ss = getScrollState();
+
+        // Spring-back tilt physics (heavy luxury settle)
+        const stiffness = holding ? 140 : 48;
+        const damping = holding ? 18 : 9.5;
+        velTX += ((targetTX - tiltX) * stiffness - velTX * damping) * dt;
+        velTY += ((targetTY - tiltY) * stiffness - velTY * damping) * dt;
+        tiltX += velTX * dt;
+        tiltY += velTY * dt;
+
+        holdGlow += ((holding ? 1 : 0) - holdGlow) * Math.min(1, dt * 8);
+
+        // Paint opaque backdrop so SAVE PNG captures the exact plate color
         ctx.fillStyle = ss.bgCss;
         ctx.fillRect(0, 0, W, H);
 
         const isCream = ss.p > 3.45;
-        const cx = W * 0.5 + tiltX * 0.6;
-        const cy = (isCream ? H * 0.34 : H * 0.52) + tiltY * 0.6;
-        const scale = Math.min(W, H) * (isCream ? 0.25 : 0.33);
+        const cx = W * 0.5 + tiltX * 0.7;
+        const cy = (isCream ? H * 0.30 : H * 0.51) + tiltY * 0.7;
+        const scale = Math.min(W, H) * (isCream ? 0.22 : 0.32);
 
-        // Drifting field stars + exploding warp streaks between sections
-        for (let i = 0; i < cfg.density; i++) {
+        // Layer 0: Far dim dust (batched fills per tint -> lightning fast!)
+        const activeCount = cfg.density;
+        const dustCap = Math.min(1080, Math.round(activeCount * 0.6));
+        ctx.globalAlpha = isCream ? 0.16 : 0.42;
+        if (ss.warp <= 0.05) {
+          for (let ti = 0; ti < 4; ti++) {
+            const bucket = farBuckets[ti];
+            ctx.fillStyle = isCream ? cfg.color : TINTS[ti];
+            ctx.beginPath();
+            const per = Math.ceil(dustCap / 4);
+            for (let j = 0; j < per && j < bucket.length; j++) {
+              const s = bucket[j];
+              s.x = (s.x + s.vx + 1) % 1;
+              s.y = (s.y + s.vy + 1) % 1;
+              const sx = s.x * W + tiltX * 0.14;
+              const sy = s.y * H + tiltY * 0.14;
+              ctx.rect(sx, sy, s.r * 1.4, s.r * 1.4);
+            }
+            ctx.fill();
+          }
+        } else {
+          ctx.strokeStyle = isCream ? cfg.color : '#cce6ff';
+          ctx.lineWidth = 0.8;
+          ctx.globalAlpha = (isCream ? 0.16 : 0.4) * (1 - ss.warp * 0.15);
+          ctx.beginPath();
+          for (let i = 0; i < dustCap; i++) {
+            const s = stars[i];
+            const sx = s.x * W + tiltX * 0.14;
+            const sy = s.y * H + tiltY * 0.14;
+            ctx.moveTo(sx, sy);
+            ctx.lineTo(sx + (sx - W * 0.5) * ss.warp * 0.14, sy + (sy - H * 0.5) * ss.warp * 0.14);
+          }
+          ctx.stroke();
+        }
+
+        // Layer 1: Mid drifting parallax stars
+        const midEnd = Math.min(1680, Math.round(activeCount * 0.93));
+        for (let i = 1080; i < midEnd; i++) {
           const s = stars[i];
           s.x = (s.x + s.vx + 1) % 1;
           s.y = (s.y + s.vy + 1) % 1;
-          const sx = s.x * W + tiltX * (0.25 + s.r * 0.2);
-          const sy = s.y * H + tiltY * (0.25 + s.r * 0.2);
-          const tw = 0.45 + 0.55 * Math.sin(t * 2 + s.ph);
-          if (ss.warp > 0.08) {
-            const dxw = (sx - W / 2) * ss.warp * 0.16;
-            const dyw = (sy - H / 2) * ss.warp * 0.16;
+          const sx = s.x * W + tiltX * 0.42;
+          const sy = s.y * H + tiltY * 0.42;
+          const tw = 0.45 + 0.55 * Math.sin(t * 1.9 + s.ph);
+          if (ss.warp > 0.06) {
             ctx.strokeStyle = isCream ? cfg.color : s.tint;
-            ctx.globalAlpha = 0.45 * ss.warp;
-            ctx.lineWidth = s.r * 0.9;
+            ctx.globalAlpha = (isCream ? 0.25 : 0.62) * ss.warp;
+            ctx.lineWidth = s.r * 0.85;
             ctx.beginPath();
             ctx.moveTo(sx, sy);
-            ctx.lineTo(sx + dxw, sy + dyw);
+            ctx.lineTo(sx + (sx - W * 0.5) * ss.warp * 0.24, sy + (sy - H * 0.5) * ss.warp * 0.24);
             ctx.stroke();
           }
-          ctx.globalAlpha = tw * (isCream ? 0.28 : 0.85);
+          ctx.globalAlpha = tw * (isCream ? 0.24 : 0.78);
           ctx.fillStyle = isCream ? cfg.color : s.tint;
           ctx.beginPath();
           ctx.arc(sx, sy, s.r, 0, Math.PI * 2);
           ctx.fill();
         }
+
+        // Layer 2: Near soft-glowing field stars using pre-rendered radial glow sprites
+        const nearEnd = Math.min(MAX_STARS, 1680 + Math.round(activeCount * 0.07));
+        for (let i = 1680; i < nearEnd; i++) {
+          const s = stars[i];
+          s.x = (s.x + s.vx + 1) % 1;
+          s.y = (s.y + s.vy + 1) % 1;
+          const sx = s.x * W + tiltX * 0.78;
+          const sy = s.y * H + tiltY * 0.78;
+          const tw = 0.65 + 0.35 * Math.sin(t * 1.4 + s.ph);
+          if (isCream) {
+            ctx.globalAlpha = 0.3 * tw;
+            ctx.fillStyle = cfg.color;
+            ctx.beginPath();
+            ctx.arc(sx, sy, s.r * 1.1, 0, Math.PI * 2);
+            ctx.fill();
+          } else {
+            const spr = getGlowSprite(s.tint);
+            const sz = s.r * 11 * (0.9 + tw * 0.2);
+            ctx.globalAlpha = tw * 0.82;
+            ctx.drawImage(spr, sx - sz / 2, sy - sz / 2, sz, sz);
+          }
+        }
         ctx.globalAlpha = 1;
 
-        // Active constellation (BUILD displays Orion cleanly above card)
+        // Active constellation (BUILD shows Orion cleanly above the Studio card)
         const conIdx = Math.min(3, ss.active === 4 ? 0 : ss.active);
-        const con = CONSTELLATIONS[conIdx];
+        const con = CATALOG[conIdx];
+
         if (holding && ss.active < 4) {
-          anchorReadout.textContent = con.anchor;
-          anchorReadout.classList.add('show');
+          starReadout.textContent = con.anchor;
+          starReadout.classList.add('show');
         } else {
-          anchorReadout.classList.remove('show');
+          starReadout.classList.remove('show');
         }
 
-        const lineCol = isCream ? cfg.color : '#7dd3fc';
-        const lineAlpha = Math.min(1, (0.34 + holdBright * 0.58) * cfg.glow * (1 - ss.warp * 0.7));
-
+        // Crisp hairline constellation geometry
+        const explode = ss.warp * 165;
         if (cfg.myth) {
           ctx.save();
-          ctx.strokeStyle = lineCol;
-          ctx.lineWidth = 1.6 + holdBright * 1.1;
-          ctx.shadowColor = isCream ? 'transparent' : '#38bdf8';
-          ctx.shadowBlur = isCream ? 0 : 10 * cfg.glow;
-          ctx.globalAlpha = lineAlpha;
+          ctx.strokeStyle = isCream ? cfg.color : '#8fd3ff';
+          ctx.lineWidth = (isCream ? 1.2 : 1.0 + holdGlow * 0.9) * Math.max(0.85, cfg.glow * 0.82);
+          ctx.globalAlpha = clamp((isCream ? 0.56 : 0.34 + holdGlow * 0.52) * cfg.glow * (1 - ss.warp * 0.78), 0, 1);
           ctx.beginPath();
           for (const [a, b] of con.edges) {
             const sa = con.stars[a], sb = con.stars[b];
-            const ex = ss.warp * 120;
-            ctx.moveTo(cx + sa.x * scale + sa.x * ex, cy + sa.y * scale + sa.y * ex);
-            ctx.lineTo(cx + sb.x * scale + sb.x * ex, cy + sb.y * scale + sb.y * ex);
+            ctx.moveTo(cx + sa.x * (scale + explode), cy + sa.y * (scale + explode));
+            ctx.lineTo(cx + sb.x * (scale + explode), cy + sb.y * (scale + explode));
           }
           ctx.stroke();
           ctx.restore();
         }
 
-        // Draw constellation stars with realistic spectral tints
+        // Anchor stars rendered via pre-rendered spectral glow sprites
         for (const st of con.stars) {
-          const ex = ss.warp * 140;
-          const px = cx + st.x * scale + st.x * ex;
-          const py = cy + st.y * scale + st.y * ex;
-          const col = isCream ? cfg.color : st.c;
-          ctx.save();
-          ctx.fillStyle = col;
-          ctx.shadowColor = col;
-          ctx.shadowBlur = isCream ? 0 : 16 * cfg.glow + holdBright * 12;
-          ctx.beginPath();
-          ctx.arc(px, py, st.r * (0.95 + holdBright * 0.25), 0, Math.PI * 2);
-          ctx.fill();
-          ctx.fillStyle = isCream ? '#f4efe6' : '#ffffff';
-          ctx.beginPath();
-          ctx.arc(px, py, st.r * 0.42, 0, Math.PI * 2);
-          ctx.fill();
-          ctx.restore();
+          const px = cx + st.x * (scale + explode * 1.15);
+          const py = cy + st.y * (scale + explode * 1.15);
+          if (isCream) {
+            ctx.fillStyle = cfg.color;
+            ctx.beginPath();
+            ctx.arc(px, py, st.r * 0.85, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.fillStyle = '#f4efe6';
+            ctx.beginPath();
+            ctx.arc(px, py, st.r * 0.32, 0, Math.PI * 2);
+            ctx.fill();
+          } else {
+            const spr = getGlowSprite(st.c);
+            const sz = st.r * (7.2 + cfg.glow * 2.2 + holdGlow * 3.0);
+            ctx.globalAlpha = 0.95;
+            ctx.drawImage(spr, px - sz / 2, py - sz / 2, sz, sz);
+            ctx.fillStyle = '#ffffff';
+            ctx.beginPath();
+            ctx.arc(px, py, st.r * 0.42, 0, Math.PI * 2);
+            ctx.fill();
+          }
         }
+        ctx.globalAlpha = 1;
 
-        // Shooting stars on tap
+        // Shooting star meteors on tap
         for (let i = meteors.length - 1; i >= 0; i--) {
           const m = meteors[i];
-          m.x += m.vx; m.y += m.vy; m.life -= 0.025;
+          m.x += m.vx;
+          m.y += m.vy;
+          m.life -= dt * 1.5;
           if (m.life <= 0) { meteors.splice(i, 1); continue; }
-          ctx.save();
-          const grad = ctx.createLinearGradient(m.x, m.y, m.x - m.vx * 9, m.y - m.vy * 9);
+          const grad = ctx.createLinearGradient(m.x, m.y, m.x - m.vx * 8.5, m.y - m.vy * 8.5);
           grad.addColorStop(0, isCream ? cfg.color : '#ffffff');
           grad.addColorStop(1, 'transparent');
           ctx.strokeStyle = grad;
-          ctx.lineWidth = 2.2;
+          ctx.lineWidth = 1.6;
           ctx.globalAlpha = m.life;
           ctx.beginPath();
           ctx.moveTo(m.x, m.y);
-          ctx.lineTo(m.x - m.vx * 9, m.y - m.vy * 9);
+          ctx.lineTo(m.x - m.vx * 8.5, m.y - m.vy * 8.5);
           ctx.stroke();
-          ctx.restore();
         }
+        ctx.globalAlpha = 1;
 
         requestAnimationFrame(frame);
       }
